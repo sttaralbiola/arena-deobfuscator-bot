@@ -180,6 +180,10 @@ function makeFailureEmbed(error, requestedEngine) {
     description = 'Supported file extensions: ' + SUPPORTED_EXTENSIONS.map((value) => value).join(', ') + '.';
   } else if (error?.code === 'ENGINE_NOT_AVAILABLE') {
     description = 'The selected engine could not start because a required runtime or engine file is unavailable. This is a service configuration issue.';
+  } else if (error?.code === 'UNSUPPORTED_FORMAT' || error?.code === 'ENGINE_REJECTED' || error?.code === 'ENGINE_FAILED') {
+    description = 'The selected engine ran, but it could not match the input to a supported protection variant or reconstruct a complete output. Check the engine coverage in /engines.';
+  } else if (error?.code === 'NO_OUTPUT') {
+    description = 'The engine finished without producing a non-empty source file. The output was discarded.';
   } else if (error?.message === 'ATTACHMENT_DOWNLOAD_FAILED') {
     description = 'Discord did not return the uploaded file. Please upload it again.';
   } else if (error?.message === 'ATTACHMENT_SIZE_MISMATCH') {
