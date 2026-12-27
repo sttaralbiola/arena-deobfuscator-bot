@@ -6,6 +6,7 @@ const {
   ENGINE_INFO,
   SUPPORTED_EXTENSIONS,
   detectEngineCandidates,
+  isLuraphPartialOutput,
   isSupportedExtension,
 } = require('../src/engine-runner');
 
@@ -74,6 +75,32 @@ test('Luraph v15.2 and v14 banners select the Luraph engine', () => {
     'sample.lua',
   );
   assert.equal(v14[0], 'luraph');
+});
+
+test('Luraph outputs with unresolved VM errors are rejected as partial', () => {
+  const broken = [
+    '-- Luraph runtime function (from the VM object, not part of the script: not lifted).',
+    'local function luraph_runtime1(...)',
+    '  error("Luraph runtime function, not devirtualized")',
+    'end',
+    'error("devirt: buffer.readu8 failed: unpack_from requires a buffer")',
+  ].join('\n');
+  assert.equal(isLuraphPartialOutput(broken), true);
+
+  assert.equal(isLuraphPartialOutput(
+    'local function run() return 42 end\nprint(run())',
+  ), false);
+});
+
+test('Luraph devirtualizer failures in engine diagnostics are rejected', () => {
+  assert.equal(isLuraphPartialOutput(
+    'local value = nil',
+    '[!] devirtualization failed: MemoryError: unable to allocate',
+  ), true);
+  assert.equal(isLuraphPartialOutput(
+    'local value = nil',
+    '[!] devirtualization produced no output; writing behaviour trace',
+  ), true);
 });
 
 test('Prometheus banner selects the restored WeAreDevs engine', () => {
