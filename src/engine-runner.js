@@ -83,7 +83,7 @@ function detectEngineCandidates(sample, filename = 'input.lua') {
     add('luauvmp');
   }
 
-  if (/prometheus/i.test(firstLines) || /--!prom-line-map\\b/i.test(head)) {
+  if (/prometheus/i.test(firstLines) || /--!prom-line-map\b/i.test(head)) {
     add('wrd');
   }
 
