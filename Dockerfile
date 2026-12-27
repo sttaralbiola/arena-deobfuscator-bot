@@ -14,7 +14,7 @@ RUN apt-get update \
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 
-# Fetch only reviewed, static engines at a pinned source revision.
+# Fetch reviewed source-recovery engines at pinned source revisions.
 # Invoke through bash so Git executable-bit metadata is not required.
 COPY scripts/fetch-engines.sh ./scripts/fetch-engines.sh
 RUN bash ./scripts/fetch-engines.sh /app/engines
@@ -33,14 +33,14 @@ RUN npm run check \
     && command -v prlimit \
     && test -x /app/engines/Luraph-Deobfuscator/bin/luau \
     && test -x /app/engines/Luraph-Deobfuscator/bin/luau-ast \
-    && printf 'print("luau-runtime-ok")\\n' > /tmp/luraph-runtime-smoke.luau \
+    && printf 'print("luau-runtime-ok")\n' > /tmp/luraph-runtime-smoke.luau \
     && /app/engines/Luraph-Deobfuscator/bin/luau /tmp/luraph-runtime-smoke.luau | grep -q 'luau-runtime-ok' \
     && /app/engines/Luraph-Deobfuscator/bin/luau-ast /tmp/luraph-runtime-smoke.luau > /dev/null \
     && node --check /app/engines/Luraph-Deobfuscator/deob.js \
     && node --check /app/engines/Luraph-Deobfuscator/src/harness.js \
     && PYTHONPATH=/app/engines/Luraph-Deobfuscator/core python3 -c "import obfuscators.luraph_v15.devirt, obfuscators.luraph_v14.devirt" \
     && PYTHONPATH=/app/engines/Luraph-Deobfuscator/core python3 -m compileall -q /app/engines/Luraph-Deobfuscator/core \
-    && printf '%s\\n' '-- This file was protected using Luraph Obfuscator v15.2 [https://lura.ph/]' > /tmp/luraph-detect-smoke.lua \
+    && printf '%s\n' '-- This file was protected using Luraph Obfuscator v15.2 [https://lura.ph/]' > /tmp/luraph-detect-smoke.lua \
     && node /app/engines/Luraph-Deobfuscator/deob.js /tmp/luraph-detect-smoke.lua --detect | grep -q 'luraph_v15'
 
 EXPOSE 10000
