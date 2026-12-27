@@ -37,7 +37,7 @@ A failed engine now returns a reason category for each engine attempted instead 
 - Accepted extensions: **.lua**, **.luau**, **.lus**, and **.txt**.
 - ARENA no longer applies the previous fixed 2 MB upload cap.
 - Discord's attachment limit, each engine's own constraints, Render memory/CPU, and the engine timeout still apply.
-- Engine timeouts are set per engine: 60–120 seconds for the static analyzers and up to 240 seconds for Luraph sandbox analysis.
+- Engine timeouts are set per engine: 60–120 seconds for the static analyzers and up to 480 seconds for Luraph sandbox analysis.
 - Per-user cooldown: 15 seconds.
 - Maximum concurrent jobs: 2.
 - Uploads are streamed to temporary disk files rather than buffered entirely in memory.
