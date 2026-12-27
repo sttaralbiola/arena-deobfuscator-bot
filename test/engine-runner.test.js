@@ -9,10 +9,10 @@ const {
   isSupportedExtension,
 } = require('../src/engine-runner');
 
-test('only curated static engines are exposed', () => {
+test('only complete static engines are exposed', () => {
   assert.deepEqual(
     Object.keys(ENGINE_INFO).sort(),
-    ['hercules', 'ironveil', 'luast', 'luauvmp', 'wrd'],
+    ['hercules', 'ironveil', 'luast', 'luauvmp'],
   );
 });
 
@@ -57,6 +57,6 @@ test('MoonVeil and IronVeil signatures are recognized', () => {
 test('bannerless Lua uses conservative structural fallback engines', () => {
   assert.deepEqual(
     detectEngineCandidates(Buffer.from('local x = function() return 1 end'), 'plain.lua'),
-    ['wrd', 'luast', 'luauvmp'],
+    ['luast', 'luauvmp'],
   );
 });
