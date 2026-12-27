@@ -1,0 +1,18 @@
+{
+  "name": "arena-deobfuscator-discord-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static Lua/Luau deobfuscation Discord bot with an HTTP health endpoint for Render.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js && node --check src/engine-runner.js && node --check src/commands.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "^14.19.3"
+  }
+}
