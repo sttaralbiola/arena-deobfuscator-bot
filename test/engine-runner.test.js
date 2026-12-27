@@ -12,7 +12,7 @@ const {
 test('only complete static engines are exposed', () => {
   assert.deepEqual(
     Object.keys(ENGINE_INFO).sort(),
-    ['hercules', 'ironveil', 'luast', 'luauvmp'],
+    ['hercules', 'ironveil', 'luast', 'luauvmp', 'wrd'],
   );
 });
 
@@ -31,6 +31,7 @@ test('Hercules watermark is detected before fallback engines', () => {
   );
   assert.equal(candidates[0], 'hercules');
   assert.ok(candidates.includes('luast'));
+  assert.ok(candidates.includes('wrd'));
 });
 
 test('Luast version banner selects Luast automatically', () => {
@@ -57,6 +58,14 @@ test('MoonVeil and IronVeil signatures are recognized', () => {
 test('bannerless Lua uses conservative structural fallback engines', () => {
   assert.deepEqual(
     detectEngineCandidates(Buffer.from('local x = function() return 1 end'), 'plain.lua'),
-    ['luast', 'luauvmp'],
+    ['luast', 'luauvmp', 'wrd'],
   );
+});
+
+test('Prometheus banner selects the restored WeAreDevs engine', () => {
+  const candidates = detectEngineCandidates(
+    Buffer.from('-- Prometheus obfuscator output\nlocal payload = {}'),
+    'sample.lua',
+  );
+  assert.equal(candidates[0], 'wrd');
 });
