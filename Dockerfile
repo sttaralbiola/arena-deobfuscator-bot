@@ -14,10 +14,10 @@ RUN apt-get update \
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 
-# Fetch only explicitly selected, MIT-licensed static engines at a pinned
-# source revision. The script uses sparse checkout; Luraph paths are not fetched.
+# Fetch only the selected static engines at a pinned source revision.
+# Invoke the script with bash so Git executable-bit metadata is not required.
 COPY scripts/fetch-engines.sh ./scripts/fetch-engines.sh
-RUN ./scripts/fetch-engines.sh /app/engines
+RUN bash ./scripts/fetch-engines.sh /app/engines
 
 COPY src ./src
 
