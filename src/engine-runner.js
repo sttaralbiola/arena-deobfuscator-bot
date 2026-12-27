@@ -7,7 +7,6 @@ const { spawn } = require('node:child_process');
 const APP_ROOT = path.resolve(__dirname, '..');
 const ENGINE_ROOT = path.join(APP_ROOT, 'engines');
 const ENGINE_TIMEOUTS_MS = Object.freeze({
-  wrd: 90_000,
   ironveil: 60_000,
   luauvmp: 120_000,
   luast: 120_000,
@@ -18,11 +17,6 @@ const MAX_LOG_BYTES = 12 * 1024;
 const SUPPORTED_EXTENSIONS = Object.freeze(['.lua', '.luau', '.lus', '.txt']);
 
 const ENGINE_INFO = Object.freeze({
-  wrd: {
-    label: 'WeAreDevs / Prometheus',
-    type: 'Static parser and VM lifter',
-    caveat: 'Supports compatible WeAreDevs and Prometheus source wrappers. Unrecognized variants are rejected.',
-  },
   ironveil: {
     label: 'IronVeil V1',
     type: 'Static bytecode decoder',
@@ -89,13 +83,8 @@ function detectEngineCandidates(sample, filename = 'input.lua') {
     add('ironveil');
   }
 
-  if (/prometheus/i.test(firstLines) || /--!prom-line-map\b/i.test(head)) {
-    add('wrd');
-  }
-
-  // These engines have conservative checks and act as fallbacks when a wrapper
-  // has had its banner removed.
-  add('wrd');
+  // Luast and MoonVeil are the conservative fallbacks when a wrapper banner
+  // has been removed.
   add('luast');
   add('luauvmp');
   return found;
@@ -170,7 +159,6 @@ function classifyFailure(engine, error) {
   if (/incomplete VM specification|no base64 payload found|unsupported bytecode reader/i.test(detail)) {
     return 'UNSUPPORTED_FORMAT';
   }
-  if (/WeAreDevs deobfuscation failed/i.test(detail)) return 'UNSUPPORTED_FORMAT';
   if (/Input does not contain a PSU payload/i.test(detail)) return 'UNSUPPORTED_FORMAT';
   return 'ENGINE_REJECTED';
 }
@@ -197,12 +185,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
   let diagnostics = null;
 
   try {
-    if (engine === 'wrd') {
-      const root = path.join(ENGINE_ROOT, 'WeAreDevs-Deobfuscator');
-      await runProcess(process.execPath, [
-        path.join(root, 'bot-adapter.js'), inputPath, outputPath,
-      ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.wrd });
-    } else if (engine === 'ironveil') {
+    if (engine === 'ironveil') {
       const root = path.join(ENGINE_ROOT, 'IronveilV1', 'deobfuscator');
       await runProcess(process.execPath, [
         path.join(root, 'index.js'), inputPath, outputPath,
