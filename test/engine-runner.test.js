@@ -9,10 +9,10 @@ const {
   isSupportedExtension,
 } = require('../src/engine-runner');
 
-test('only complete static engines are exposed', () => {
+test('all configured recovery engines are exposed', () => {
   assert.deepEqual(
     Object.keys(ENGINE_INFO).sort(),
-    ['hercules', 'ironveil', 'luast', 'luauvmp', 'wrd'],
+    ['hercules', 'ironveil', 'luast', 'luauvmp', 'luraph', 'wrd'],
   );
 });
 
@@ -60,6 +60,20 @@ test('bannerless Lua uses conservative structural fallback engines', () => {
     detectEngineCandidates(Buffer.from('local x = function() return 1 end'), 'plain.lua'),
     ['luast', 'luauvmp', 'wrd'],
   );
+});
+
+test('Luraph v15.2 and v14 banners select the Luraph engine', () => {
+  const v15 = detectEngineCandidates(
+    Buffer.from('-- This file was protected using Luraph Obfuscator v15.2 [https://lura.ph/]'),
+    'sample.lua',
+  );
+  assert.equal(v15[0], 'luraph');
+
+  const v14 = detectEngineCandidates(
+    Buffer.from('-- This file was protected using Luraph Obfuscator v14.7 [https://lura.ph/]'),
+    'sample.lua',
+  );
+  assert.equal(v14[0], 'luraph');
 });
 
 test('Prometheus banner selects the restored WeAreDevs engine', () => {
