@@ -22,7 +22,7 @@ RUN bash ./scripts/fetch-engines.sh /app/engines
 COPY src ./src
 COPY test ./test
 RUN npm run check \
-    && node --test test/*.test.js \
+    && npm test \
     && node --check /app/engines/IronveilV1/deobfuscator/index.js \
     && PYTHONPATH=/app/engines/LuauVMP python3 -c "import luauvmp" \
     && PYTHONPATH=/app/engines/Luast/deobfuscator python3 -c "import bot_adapter" \
