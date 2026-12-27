@@ -110,7 +110,6 @@ cat > "$LURAPH_SOURCE_DIR/.git/info/sparse-checkout" <<'LURAPH_SOURCE_PATHS'
 /src/**
 /core/**
 /runtime/**
-/sample/5ae248d6527b5c01.lua
 /LICENSE
 LURAPH_SOURCE_PATHS
 git -C "$LURAPH_SOURCE_DIR" fetch --depth 1 --filter=blob:none origin "$LURAPH_SOURCE_COMMIT"
@@ -122,21 +121,17 @@ cp -a "$LURAPH_SOURCE_DIR/src" "$LURAPH_DESTINATION/src"
 cp -a "$LURAPH_SOURCE_DIR/core" "$LURAPH_DESTINATION/core"
 cp -a "$LURAPH_SOURCE_DIR/runtime" "$LURAPH_DESTINATION/runtime"
 cp -a "$LURAPH_SOURCE_DIR/LICENSE" "$LURAPH_DESTINATION/LICENSE"
-mkdir -p "$LURAPH_DESTINATION/test-fixtures"
-cp -a "$LURAPH_SOURCE_DIR/sample/5ae248d6527b5c01.lua" "$LURAPH_DESTINATION/test-fixtures/5ae248d6527b5c01.lua"
 
 git -C "$LURAPH_TOOLCHAIN_DIR" init -q
 git -C "$LURAPH_TOOLCHAIN_DIR" remote add origin "$LURAPH_TOOLCHAIN_REPO"
 git -C "$LURAPH_TOOLCHAIN_DIR" config core.sparseCheckout true
 cat > "$LURAPH_TOOLCHAIN_DIR/.git/info/sparse-checkout" <<'LURAPH_TOOLCHAIN_PATHS'
 /build_luau.py
-/LICENSE
 LURAPH_TOOLCHAIN_PATHS
 git -C "$LURAPH_TOOLCHAIN_DIR" fetch --depth 1 --filter=blob:none origin "$LURAPH_TOOLCHAIN_COMMIT"
 git -C "$LURAPH_TOOLCHAIN_DIR" checkout -q --detach FETCH_HEAD
 
 cp -a "$LURAPH_TOOLCHAIN_DIR/build_luau.py" "$LURAPH_DESTINATION/build_luau.py"
-cp -a "$LURAPH_TOOLCHAIN_DIR/LICENSE" "$LURAPH_DESTINATION/LICENSE-LUAU-BUILDER"
 
 # Bound the Luau child process address space so a malformed input cannot
 # exhaust the Render container. The limit is configurable at runtime.
