@@ -3,8 +3,7 @@ set -euo pipefail
 
 SOURCE_REPO="https://github.com/ferdiayri640-oss/Some-shit.git"
 SOURCE_COMMIT="$(printenv ENGINE_SOURCE_COMMIT || printf '%s' '4b0d30510608f747e3a6f88d9a799811aa3db189')"
-DESTINATION="$1"
-if [ -z "$DESTINATION" ]; then DESTINATION="engines"; fi
+if [ "$#" -gt 0 ]; then DESTINATION="$1"; else DESTINATION="engines"; fi
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
