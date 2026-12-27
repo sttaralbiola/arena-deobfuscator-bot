@@ -24,7 +24,7 @@ All command responses use English embeds with a restrained dark interface.
 | Hercules | VM and BytecodeEncoder payloads | Python static bytecode decompiler |
 | Luraph v15.0–v15.2 | Luraph v15.0–v15.2; v14.7–v14.9 experimental | Offline Luau sandbox tracer and VM lifter |
 
-The five static engines are fetched from source revision 4b0d30510608f747e3a6f88d9a799811aa3db189. Luraph is fetched separately from caomod2077/Deobfuscator-Luraph-V15 at source commit d941f25ccc8c6d0cd519aeaf00433dbba96c554b, with Linux Luau runtime binaries pinned from ServerDeadd/Luraph-v15.1-Deobfuscator at commit 337d9563202559c092a7a9618c4ac284aceae385. Only the Luraph source, runtime, and required binaries are copied; its optional URL-fetch helper is excluded. The pinned WeAreDevs snapshot is missing its lexer token table and optional 06-proxy pass; the fetch script restores the token table and removes only that missing pass before build-time checks.
+The five static engines are fetched from source revision 4b0d30510608f747e3a6f88d9a799811aa3db189. Luraph is fetched separately from caomod2077/Deobfuscator-Luraph-V15 at source commit d941f25ccc8c6d0cd519aeaf00433dbba96c554b, with its patched Luau runtime builder pinned from ServerDeadd/Luraph-v15.1-Deobfuscator at commit 337d9563202559c092a7a9618c4ac284aceae385. The Docker image compiles the Linux binaries against its own Debian base, avoiding newer-glibc binary mismatches. Only the Luraph source, runtime, and required binaries are copied; its optional URL-fetch helper is excluded. The pinned WeAreDevs snapshot is missing its lexer token table and optional 06-proxy pass; the fetch script restores the token table and removes only that missing pass before build-time checks.
 
 ## Automatic detection
 
@@ -65,11 +65,12 @@ A successful response is JSON containing the HTTP status, Discord bot state, act
 
 ## Local development
 
-Requires Node.js 20+, Python 3.10+, Git, and util-linux (`prlimit`). The Docker image installs Python packages required by the included analyzers and fetches the pinned Linux Luau runtime for Luraph.
+Requires Node.js 20+, Python 3.10+, Git, util-linux (`prlimit`), CMake, and a C++ compiler. The Docker image builds the pinned Luraph Luau runtime against the current base image.
 
 ~~~sh
 npm install
 bash ./scripts/fetch-engines.sh ./engines
+python3 ./engines/Luraph-Deobfuscator/build_luau.py --portable --jobs 2
 DISCORD_TOKEN=your_token npm start
 ~~~
 
