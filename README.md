@@ -1,6 +1,6 @@
 # ARENA Deobfuscator
 
-A Discord utility for static Lua/Luau source recovery. The service also exposes an HTTP health endpoint for Render and UptimeRobot.
+A Discord utility for Lua/Luau source recovery, including isolated Luraph VM analysis. The service also exposes an HTTP health endpoint for Render and UptimeRobot.
 
 ## Discord commands
 
@@ -21,13 +21,13 @@ All command responses use English embeds with a restrained dark interface.
 | IronVeil V1 | IronVeil V1 wrappers | Node.js static decoder |
 | MoonVeil V1.4.5 | Selected MoonVeil VM wrappers | Python static analyzer; experimental |
 | Luast V1.0.x / V1.1.3 | Tested Level 1 source-recovery paths | Python static parser and control-flow recovery |
-| Hercules | VM and BytecodeEncoder payloads | Python static bytecode decompiler |
+| Hercules | VM and BytecodeEncoder payloads | Python static bytecode decompiler |\n| Luraph v15.0–v15.2 | Luraph v15.0–v15.2; v14.7–v14.9 experimental | Offline Luau sandbox tracer and VM lifter |
 
-The five engines above are fetched from the pinned source revision 4b0d30510608f747e3a6f88d9a799811aa3db189. The Docker build uses sparse checkout and includes the five selected folders. The pinned WeAreDevs snapshot is missing its lexer token table and optional 06-proxy pass; the fetch script restores the token table and removes only that missing pass from the pipeline before build-time module checks. Engines that require executing submitted Lua, lack a runnable adapter, or do not have a complete source-recovery path are not included.
+The five static engines are fetched from source revision 4b0d30510608f747e3a6f88d9a799811aa3db189. Luraph is fetched separately from caomod2077/Deobfuscator-Luraph-V15 at source commit d941f25ccc8c6d0cd519aeaf00433dbba96c554b, with Linux Luau runtime binaries pinned from ServerDeadd/Luraph-v15.1-Deobfuscator at commit 337d9563202559c092a7a9618c4ac284aceae385. Only the Luraph source, runtime, and required binaries are copied; its optional URL-fetch helper is excluded. The pinned WeAreDevs snapshot is missing its lexer token table and optional 06-proxy pass; the fetch script restores the token table and removes only that missing pass before build-time checks.
 
 ## Automatic detection
 
-The /deobfuscate command requires a file and makes the engine option optional. Automatic detection checks known headers and wrapper signatures first, then tries Luast, MoonVeil, and WeAreDevs static analysis as conservative fallbacks when a wrapper banner has been removed. A manual engine override is available when the file family is known.
+The /deobfuscate command requires a file and makes the engine option optional. Automatic detection checks known headers and wrapper signatures first. A Luraph version banner or matching VM signature selects the Luraph engine; bannerless fallback attempts remain limited to Luast, MoonVeil, and WeAreDevs. A manual engine override is available when the file family is known.
 
 A failed engine now returns a reason category for each engine attempted instead of hiding every failure behind the same generic message. The bot does not include raw parser output or source fragments in Discord error messages.
 
@@ -36,7 +36,7 @@ A failed engine now returns a reason category for each engine attempted instead 
 - Accepted extensions: **.lua**, **.luau**, **.lus**, and **.txt**.
 - ARENA no longer applies the previous fixed 2 MB upload cap.
 - Discord's attachment limit, each engine's own constraints, Render memory/CPU, and the engine timeout still apply.
-- Engine timeouts are set per engine: 60–120 seconds depending on the analyzer, so heavier static lifts are not cut off by the old 30-second limit.
+- Engine timeouts are set per engine: 60–120 seconds for the static analyzers and up to 240 seconds for Luraph sandbox analysis.
 - Per-user cooldown: 15 seconds.
 - Maximum concurrent jobs: 2.
 - Uploads are streamed to temporary disk files rather than buffered entirely in memory.
@@ -44,7 +44,7 @@ A failed engine now returns a reason category for each engine attempted instead 
 
 ## Safety and recovery limits
 
-Uploaded source is treated as data and is not executed by the bot. This is a static-analysis tool, not a guarantee of exact source reconstruction. Unsupported formats, incomplete VM lifts, and failed recoveries are rejected rather than presented as valid source.
+The static engines parse uploaded source without running it. Luraph recovery is different: it runs the protected script in a separate offline Luau sandbox with emulated Roblox APIs; it does not launch Roblox or an executor. That sandbox is resource-limited and time-limited, but its output is still not guaranteed to be complete or behaviorally identical. Unsupported formats and failed recoveries are rejected rather than presented as verified source.
 
 Only analyze code you own or are authorized to inspect. Recovered code may be incomplete or behaviorally different from the original; inspect it carefully before use.
 
@@ -64,7 +64,7 @@ A successful response is JSON containing the HTTP status, Discord bot state, act
 
 ## Local development
 
-Requires Node.js 20+, Python 3, and Git. The Docker image installs Python packages required by the Luast static analyzer.
+Requires Node.js 20+, Python 3.10+, Git, and util-linux (`prlimit`). The Docker image installs Python packages required by the included analyzers and fetches the pinned Linux Luau runtime for Luraph.
 
 ~~~sh
 npm install
