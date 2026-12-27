@@ -91,6 +91,7 @@ function detectEngineCandidates(sample, filename = 'input.lua') {
   // also used as fallbacks when a wrapper has had its banner removed.
   add('wrd');
   add('luast');
+  add('luauvmp');
   return found;
 }
 
@@ -251,7 +252,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
     };
   } catch (error) {
     await fs.rm(outputPath, { force: true }).catch(() => {});
-    if (error instanceof EngineError) throw error;
+    if (error instanceof EngineError && error.code !== 'ENGINE_FAILED') throw error;
     throw new EngineError(classifyFailure(engine, error), engine);
   }
 }
