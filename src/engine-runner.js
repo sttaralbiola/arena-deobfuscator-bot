@@ -12,7 +12,7 @@ const ENGINE_TIMEOUTS_MS = Object.freeze({
   luauvmp: 120_000,
   luast: 120_000,
   hercules: 90_000,
-  luraph: 240_000,
+  luraph: 480_000,
 });
 const MAX_LOG_BYTES = 12 * 1024;
 
@@ -278,7 +278,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
         : 393216;
       const engineArgs = [
         path.join(root, 'deob.js'), inputPath, '-o', outputPath,
-        '--timeout', '120', '--budget', '45', '--max-runs', '4', '--devirt-rounds', '80',
+        '--timeout', '180', '--budget', '90', '--max-runs', '4', '--devirt-rounds', '80',
       ];
       if (process.platform === 'linux') {
         await runProcess('prlimit', [
