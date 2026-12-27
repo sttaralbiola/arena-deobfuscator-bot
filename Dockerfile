@@ -8,7 +8,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates git python3 python3-numpy python3-zstandard \
+    && apt-get install -y --no-install-recommends ca-certificates git python3 python3-numpy python3-zstandard util-linux \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package.json ./
@@ -29,7 +29,19 @@ RUN npm run check \
     && PYTHONPATH=/app/engines/LuauVMP python3 -c "import luauvmp" \
     && PYTHONPATH=/app/engines/Luast/deobfuscator python3 -c "import bot_adapter" \
     && PYTHONPATH=/app/engines/Hercules/hercules python3 -c "import deobfhercules" \
-    && python3 -m compileall -q /app/engines/LuauVMP/luauvmp /app/engines/Luast/deobfuscator/luastdeob /app/engines/Hercules/hercules
+    && python3 -m compileall -q /app/engines/LuauVMP/luauvmp /app/engines/Luast/deobfuscator/luastdeob /app/engines/Hercules/hercules \
+    && command -v prlimit \
+    && test -x /app/engines/Luraph-Deobfuscator/bin/luau \
+    && test -x /app/engines/Luraph-Deobfuscator/bin/luau-ast \
+    && printf 'print("luau-runtime-ok")\\n' > /tmp/luraph-runtime-smoke.luau \
+    && /app/engines/Luraph-Deobfuscator/bin/luau /tmp/luraph-runtime-smoke.luau | grep -q 'luau-runtime-ok' \
+    && /app/engines/Luraph-Deobfuscator/bin/luau-ast /tmp/luraph-runtime-smoke.luau > /dev/null \
+    && node --check /app/engines/Luraph-Deobfuscator/deob.js \
+    && node --check /app/engines/Luraph-Deobfuscator/src/harness.js \
+    && PYTHONPATH=/app/engines/Luraph-Deobfuscator/core python3 -c "import obfuscators.luraph_v15.devirt, obfuscators.luraph_v14.devirt" \
+    && PYTHONPATH=/app/engines/Luraph-Deobfuscator/core python3 -m compileall -q /app/engines/Luraph-Deobfuscator/core \
+    && printf '%s\\n' '-- This file was protected using Luraph Obfuscator v15.2 [https://lura.ph/]' > /tmp/luraph-detect-smoke.lua \
+    && node /app/engines/Luraph-Deobfuscator/deob.js /tmp/luraph-detect-smoke.lua --detect | grep -q 'luraph_v15'
 
 EXPOSE 10000
 CMD ["npm", "start"]
