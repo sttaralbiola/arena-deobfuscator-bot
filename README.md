@@ -17,17 +17,16 @@ All command responses use English embeds with a restrained dark interface.
 
 | Engine | Supported coverage | Processing |
 | --- | --- | --- |
-| WeAreDevs / Prometheus | Compatible WeAreDevs and Prometheus formats | Node.js static parser and VM lifter |
 | IronVeil V1 | IronVeil V1 wrappers | Node.js static decoder |
 | MoonVeil V1.4.5 | Selected MoonVeil VM wrappers | Python static analyzer; experimental |
 | Luast V1.0.x / V1.1.3 | Tested Level 1 source-recovery paths | Python static parser and control-flow recovery |
 | Hercules | VM and BytecodeEncoder payloads | Python static bytecode decompiler |
 
-The five engines above are fetched from the pinned source revision 4b0d30510608f747e3a6f88d9a799811aa3db189. The Docker build uses sparse checkout and includes only the reviewed folders needed by these engines. Engines that require executing submitted Lua, lack a runnable adapter, or do not have a complete source-recovery path are not included.
+The four engines above are fetched from the pinned source revision 4b0d30510608f747e3a6f88d9a799811aa3db189. The Docker build uses sparse checkout and includes only complete, reviewed folders needed by these engines. The incomplete WeAreDevs folder is deliberately excluded because its upstream pipeline is missing a required step module. Engines that require executing submitted Lua, lack a runnable adapter, or do not have a complete source-recovery path are not included.
 
 ## Automatic detection
 
-The /deobfuscate command requires a file and makes the engine option optional. Automatic detection checks known headers and wrapper signatures first, then uses conservative WeAreDevs and Luast fallback checks for files with removed banners. A manual engine override is available when the file family is known.
+The /deobfuscate command requires a file and makes the engine option optional. Automatic detection checks known headers and wrapper signatures first, then tries Luast and MoonVeil static analysis as conservative fallbacks when a wrapper banner has been removed. A manual engine override is available when the file family is known.
 
 A failed engine now returns a reason category for each engine attempted instead of hiding every failure behind the same generic message. The bot does not include raw parser output or source fragments in Discord error messages.
 
