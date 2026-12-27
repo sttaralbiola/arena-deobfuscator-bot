@@ -54,6 +54,7 @@ RUN npm run check \
     && /app/engines/Luraph-Deobfuscator/bin/luau-ast /tmp/luraph-runtime-smoke.luau > /dev/null \
     && node --check /app/engines/Luraph-Deobfuscator/deob.js \
     && node --check /app/engines/Luraph-Deobfuscator/src/harness.js \
+    && node --check /app/engines/Luraph-Deobfuscator/src/driver.js \
     && PYTHONPATH=/app/engines/Luraph-Deobfuscator/core python3 -c "import obfuscators.luraph_v15.devirt, obfuscators.luraph_v14.devirt" \
     && PYTHONPATH=/app/engines/Luraph-Deobfuscator/core python3 -m compileall -q /app/engines/Luraph-Deobfuscator/core \
     && printf '%s\n' '-- This file was protected using Luraph Obfuscator v15.2 [https://lura.ph/]' > /tmp/luraph-detect-smoke.lua \
