@@ -22,7 +22,7 @@ RUN bash ./scripts/fetch-engines.sh /app/engines
 COPY src ./src
 COPY test ./test
 RUN npm run check \
-    && npm test \
+    && node --test test/*.test.js \
     && node --check /app/engines/WeAreDevs-Deobfuscator/bot-adapter.js \
     && node -e "require('/app/engines/WeAreDevs-Deobfuscator/src/index.js')" \
     && node --check /app/engines/IronveilV1/deobfuscator/index.js \
