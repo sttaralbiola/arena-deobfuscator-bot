@@ -16,7 +16,6 @@ const commands = [
       .setRequired(false)
       .addChoices(
         { name: 'Automatic detection', value: 'auto' },
-        { name: 'WeAreDevs / Prometheus', value: 'wrd' },
         { name: 'IronVeil V1', value: 'ironveil' },
         { name: 'MoonVeil V1.4.5', value: 'luauvmp' },
         { name: 'Luast V1.0.x / V1.1.3 Level 1', value: 'luast' },
