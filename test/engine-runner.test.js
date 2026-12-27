@@ -30,7 +30,7 @@ test('Hercules watermark is detected before fallback engines', () => {
     'sample.lua',
   );
   assert.equal(candidates[0], 'hercules');
-  assert.ok(candidates.includes('wrd'));
+  assert.ok(candidates.includes('luast'));
 });
 
 test('Luast version banner selects Luast automatically', () => {
