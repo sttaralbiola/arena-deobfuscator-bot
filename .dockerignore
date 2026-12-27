@@ -1,0 +1,11 @@
+.git
+.gitignore
+node_modules
+npm-debug.log
+*.zip
+*.tar
+*.gz
+.env
+.env.*
+coverage
+.tmp
