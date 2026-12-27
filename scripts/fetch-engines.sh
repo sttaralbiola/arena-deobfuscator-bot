@@ -31,6 +31,36 @@ git -C "$TEMP_DIR" fetch --depth 1 --filter=blob:none origin "$SOURCE_COMMIT"
 git -C "$TEMP_DIR" checkout -q --detach FETCH_HEAD
 
 cp -a "$TEMP_DIR/Deobfuscators/WeAreDevs-Deobfuscator" "$DESTINATION/WeAreDevs-Deobfuscator"
+cat > "$DESTINATION/WeAreDevs-Deobfuscator/src/lua/tokens.js" <<'TOKENS'
+'use strict';
+
+const TokenKind = Object.freeze({
+  Eof: 'Eof',
+  Keyword: 'Keyword',
+  Name: 'Name',
+  Number: 'Number',
+  String: 'String',
+  Symbol: 'Symbol',
+});
+
+const KEYWORDS = new Set([
+  'and', 'break', 'do', 'else', 'elseif', 'end', 'false',
+  'for', 'function', 'goto', 'if', 'in', 'local', 'nil',
+  'not', 'or', 'repeat', 'return', 'then', 'true', 'until',
+  'while', 'continue',
+]);
+
+// Longest operators come first so the lexer uses maximal munch.
+const SYMBOLS = Object.freeze([
+  '...', '..=', '==', '~=', '<=', '>=', '//', '<<', '>>', '::',
+  '+=', '-=', '*=', '/=', '%=', '^=', '..',
+  '+', '-', '*', '/', '%', '^', '#', '&', '~', '|',
+  '<', '>', '=', '(', ')', '{', '}', '[', ']',
+  ';', ':', ',', '.',
+]);
+
+module.exports = { TokenKind, KEYWORDS, SYMBOLS };
+TOKENS
 cp -a "$TEMP_DIR/Deobfuscators/IronveilV1" "$DESTINATION/IronveilV1"
 cp -a "$TEMP_DIR/Deobfuscators/LuauVMP" "$DESTINATION/LuauVMP"
 mkdir -p "$DESTINATION/Luast/deobfuscator"
