@@ -119,7 +119,7 @@ async function downloadAttachmentToFile(attachment, destination) {
     throw new Error('ATTACHMENT_HOST_REJECTED');
   }
 
-  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  const response = await fetch(url, { signal: AbortSignal.timeout(180_000) });
   if (!response.ok || !response.body) throw new Error('ATTACHMENT_DOWNLOAD_FAILED');
 
   const expectedSize = Number(attachment.size) || 0;
@@ -465,7 +465,7 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
-client.once('ready', async () => {
+client.once('clientReady', async () => {
   botState = 'online';
   try {
     await client.application.commands.set(commands);
