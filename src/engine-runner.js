@@ -170,7 +170,7 @@ function classifyFailure(engine, error) {
   if (/incomplete VM specification|no base64 payload found|unsupported bytecode reader/i.test(detail)) {
     return 'UNSUPPORTED_FORMAT';
   }
-  if (/Input does not contain a PSU payload/i.test(detail)) return 'UNSUPPORTED_FORMAT';
+  if (/Input does not contain a PSU payload|WeAreDevs deobfuscation failed/i.test(detail)) return 'UNSUPPORTED_FORMAT';
   return 'ENGINE_REJECTED';
 }
 
