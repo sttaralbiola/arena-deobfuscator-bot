@@ -150,7 +150,7 @@ function spawnLuau(command, args, options = {}) {
   if (process.platform === 'linux' && process.env.LURAPH_LUAU_MEM_KB !== '0') {
     const raw = Number.parseInt(process.env.LURAPH_LUAU_MEM_KB || '393216', 10);
     const memoryKb = Number.isInteger(raw) && raw >= 65536 ? raw : 393216;
-    return spawn('prlimit', [`--as=${memoryKb}`, '--', command, ...args], options);
+    return spawn('prlimit', [`--as=${memoryKb * 1024}`, '--', command, ...args], options);
   }
   return spawn(command, args, options);
 }"""
@@ -170,6 +170,39 @@ source = source.replace(
 if "const proc = spawn(cmd[0], cmd.slice(1)" in source or "this.proc = spawn(luau, [], {" in source:
     raise SystemExit("Luraph harness patch: expected spawn site was not replaced")
 path.write_text(source)
+PYTHON
+
+python3 - "$LURAPH_DESTINATION/src/driver.js" <<'PYTHON'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+old = """        const pythonBin = getPythonBin();
+        const bridgePy = path.join(__dirname, 'devirt_bridge.py');
+        const coreDir = path.join(__dirname, '..', 'core');
+        try {
+          execFileSync(pythonBin, [bridgePy, 'pipeline', cfgPath], {
+            env: Object.assign({}, process.env, { PYTHONPATH: coreDir }),
+            stdio: 'inherit',
+          });"""
+new = """        const pythonBin = getPythonBin();
+        const bridgePy = path.join(__dirname, 'devirt_bridge.py');
+        const coreDir = path.join(__dirname, '..', 'core');
+        const pyMemoryRaw = Number.parseInt(process.env.LURAPH_PYTHON_MEM_KB || '393216', 10);
+        const pyMemoryKb = Number.isInteger(pyMemoryRaw) && pyMemoryRaw >= 65536 ? pyMemoryRaw : 393216;
+        const pythonCommand = process.platform === 'linux' ? 'prlimit' : pythonBin;
+        const pythonArgs = process.platform === 'linux'
+          ? [\`--as=\${pyMemoryKb * 1024}\`, '--', pythonBin, bridgePy, 'pipeline', cfgPath]
+          : [bridgePy, 'pipeline', cfgPath];
+        try {
+          execFileSync(pythonCommand, pythonArgs, {
+            env: Object.assign({}, process.env, { PYTHONPATH: coreDir }),
+            stdio: 'inherit',
+          });"""
+if old not in source:
+    raise SystemExit("Luraph driver Python bridge patch anchor missing")
+path.write_text(source.replace(old, new, 1))
 PYTHON
 
 printf 'Installed six curated engines at %s. Luraph source=%s, Luau builder=%s.\n' \
