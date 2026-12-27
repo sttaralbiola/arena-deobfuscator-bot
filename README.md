@@ -21,7 +21,8 @@ All command responses use English embeds with a restrained dark interface.
 | IronVeil V1 | IronVeil V1 wrappers | Node.js static decoder |
 | MoonVeil V1.4.5 | Selected MoonVeil VM wrappers | Python static analyzer; experimental |
 | Luast V1.0.x / V1.1.3 | Tested Level 1 source-recovery paths | Python static parser and control-flow recovery |
-| Hercules | VM and BytecodeEncoder payloads | Python static bytecode decompiler |\n| Luraph v15.0–v15.2 | Luraph v15.0–v15.2; v14.7–v14.9 experimental | Offline Luau sandbox tracer and VM lifter |
+| Hercules | VM and BytecodeEncoder payloads | Python static bytecode decompiler |
+| Luraph v15.0–v15.2 | Luraph v15.0–v15.2; v14.7–v14.9 experimental | Offline Luau sandbox tracer and VM lifter |
 
 The five static engines are fetched from source revision 4b0d30510608f747e3a6f88d9a799811aa3db189. Luraph is fetched separately from caomod2077/Deobfuscator-Luraph-V15 at source commit d941f25ccc8c6d0cd519aeaf00433dbba96c554b, with Linux Luau runtime binaries pinned from ServerDeadd/Luraph-v15.1-Deobfuscator at commit 337d9563202559c092a7a9618c4ac284aceae385. Only the Luraph source, runtime, and required binaries are copied; its optional URL-fetch helper is excluded. The pinned WeAreDevs snapshot is missing its lexer token table and optional 06-proxy pass; the fetch script restores the token table and removes only that missing pass before build-time checks.
 
