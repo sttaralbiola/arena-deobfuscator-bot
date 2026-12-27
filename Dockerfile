@@ -24,9 +24,10 @@ COPY test ./test
 RUN npm run check \
     && npm test \
     && node --check /app/engines/WeAreDevs-Deobfuscator/bot-adapter.js \
+    && node -e "require('/app/engines/WeAreDevs-Deobfuscator/src/index.js')" \
     && node --check /app/engines/IronveilV1/deobfuscator/index.js \
     && PYTHONPATH=/app/engines/LuauVMP python3 -c "import luauvmp" \
-    && PYTHONPATH=/app/engines/Luast/deobfuscator python3 -c "from luastdeob.pipeline import deobfuscate" \
+    && PYTHONPATH=/app/engines/Luast/deobfuscator python3 -c "import bot_adapter" \
     && PYTHONPATH=/app/engines/Hercules/hercules python3 -c "import deobfhercules" \
     && python3 -m compileall -q /app/engines/LuauVMP/luauvmp /app/engines/Luast/deobfuscator/luastdeob /app/engines/Hercules/hercules
 
