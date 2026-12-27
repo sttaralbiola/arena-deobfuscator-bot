@@ -20,6 +20,8 @@ COPY scripts/fetch-engines.sh ./scripts/fetch-engines.sh
 RUN bash ./scripts/fetch-engines.sh /app/engines
 
 COPY src ./src
+COPY test ./test
+RUN npm run check && npm test
 
 EXPOSE 10000
 CMD ["npm", "start"]
