@@ -11,7 +11,7 @@ const ENGINE_TIMEOUTS_MS = Object.freeze({
   ironveil: 60_000,
   luauvmp: 120_000,
   luast: 120_000,
-  hercules: 60_000,
+  hercules: 90_000,
 });
 const MAX_LOG_BYTES = 12 * 1024;
 
@@ -244,7 +244,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
       const root = path.join(ENGINE_ROOT, 'Hercules', 'hercules');
       await runProcess(process.env.PYTHON || 'python3', [
         path.join(root, 'deobfhercules.py'), inputPath, outputPath,
-        '--mode', 'decompiled', '--timeout', '30',
+        '--mode', 'decompiled', '--timeout', '80',
       ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.hercules });
     }
 
