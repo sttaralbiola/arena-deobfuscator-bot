@@ -12,6 +12,7 @@ const ENGINE_TIMEOUTS_MS = Object.freeze({
   luauvmp: 120_000,
   luast: 120_000,
   hercules: 90_000,
+  luraph: 240_000,
 });
 const MAX_LOG_BYTES = 12 * 1024;
 
@@ -43,6 +44,11 @@ const ENGINE_INFO = Object.freeze({
     type: 'Static VM and Lua 5.4 bytecode decompiler',
     caveat: 'Supports VM and BytecodeEncoder payloads. Source-only Hercules presets are not recoverable.',
   },
+  luraph: {
+    label: 'Luraph v15.0–v15.2',
+    type: 'Offline Luau sandbox tracer and VM bytecode lifter',
+    caveat: 'Targets Luraph v15.0–v15.2. Luraph v14.7–v14.9 support is experimental. Game-locked, modified, or very large inputs may produce incomplete recovery or time out.',
+  },
 });
 
 class EngineError extends Error {
@@ -67,6 +73,13 @@ function detectEngineCandidates(sample, filename = 'input.lua') {
   const add = (key) => {
     if (ENGINE_INFO[key] && !found.includes(key)) found.push(key);
   };
+
+  const luraphHeader = /This file was protected using Luraph Obfuscator v1[45](?:\\.\\d+)?/i.test(head.slice(0, 2048));
+  const luraphPrefix = head.slice(0, 128 * 1024);
+  const luraphVmShape = /return\\s+setmetatable\\(\\{/i.test(luraphPrefix) &&
+    (/\\[\\d+\\]=(?:bit32|buffer|string|table|math)\\.\\w+/.test(luraphPrefix) ||
+     /\\bLPH_(?:ENCSTR|ENCFUNC|CRASH)\\b/.test(luraphPrefix));
+  if (luraphHeader || luraphVmShape) add('luraph');
 
   if (/^\s*--[^\r\n]*\bluast\s+v?1\.\d+(?:\.\d+)?/im.test(firstLines) ||
       path.extname(String(filename || '')).toLowerCase() === '.lus') {
@@ -106,6 +119,14 @@ function appendLimited(current, chunk) {
   return current + chunk.toString('utf8').slice(0, MAX_LOG_BYTES - current.length);
 }
 
+function killProcessTree(child) {
+  if (!child) return;
+  if (process.platform === 'linux' && child.pid) {
+    try { process.kill(-child.pid, 'SIGKILL'); return; } catch {}
+  }
+  try { child.kill('SIGKILL'); } catch {}
+}
+
 function runProcess(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     let child;
@@ -132,6 +153,7 @@ function runProcess(command, args, options = {}) {
         cwd: options.cwd,
         env: options.env || process.env,
         shell: false,
+        detached: process.platform === 'linux',
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
@@ -144,7 +166,7 @@ function runProcess(command, args, options = {}) {
     child.stderr.on('data', (chunk) => { stderr = appendLimited(stderr, chunk); });
 
     timer = setTimeout(() => {
-      child.kill('SIGKILL');
+      killProcessTree(child);
       finish(new EngineError('TIMEOUT', options.engine));
     }, options.timeoutMs || 60_000);
     timer.unref?.();
@@ -171,6 +193,9 @@ function classifyFailure(engine, error) {
     return 'UNSUPPORTED_FORMAT';
   }
   if (/Input does not contain a PSU payload|WeAreDevs deobfuscation failed/i.test(detail)) return 'UNSUPPORTED_FORMAT';
+  if (/luau(?:-ast)? not found|Python not found|No module named|prlimit: not found/i.test(detail)) return 'ENGINE_NOT_AVAILABLE';
+  if (/not valid Luau|AST parse failed|no Luraph VM|unknown obfuscator/i.test(detail)) return 'UNSUPPORTED_FORMAT';
+  if (/Trace failed|no result for|devirtualiz(?:e|ation).*failed/i.test(detail)) return 'ENGINE_REJECTED';
   return 'ENGINE_REJECTED';
 }
 
@@ -245,6 +270,25 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
         path.join(root, 'deobfhercules.py'), inputPath, outputPath,
         '--mode', 'decompiled', '--timeout', '80',
       ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.hercules });
+    } else if (engine === 'luraph') {
+      const root = path.join(ENGINE_ROOT, 'Luraph-Deobfuscator');
+      const memoryKbRaw = Number.parseInt(process.env.LURAPH_JOB_MEM_KB || '393216', 10);
+      const memoryKb = Number.isInteger(memoryKbRaw) && memoryKbRaw >= 262144
+        ? memoryKbRaw
+        : 393216;
+      const engineArgs = [
+        path.join(root, 'deob.js'), inputPath, '-o', outputPath,
+        '--timeout', '120', '--budget', '45', '--max-runs', '4', '--devirt-rounds', '80',
+      ];
+      if (process.platform === 'linux') {
+        await runProcess('prlimit', [
+          '--as=' + memoryKb, '--', process.execPath, ...engineArgs,
+        ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.luraph });
+      } else {
+        await runProcess(process.execPath, engineArgs, {
+          ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.luraph,
+        });
+      }
     }
 
     const outputBytes = await validateOutput(outputPath, engine);
