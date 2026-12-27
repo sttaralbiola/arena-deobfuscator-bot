@@ -75,7 +75,7 @@ function makeEmbed({ title, description, color = COLORS.brand }) {
     .setTitle(title)
     .setDescription(description)
     .setTimestamp()
-    .setFooter({ text: 'ARENA  /  STATIC SOURCE RECOVERY' });
+    .setFooter({ text: 'ARENA  /  LUAU SOURCE RECOVERY' });
 
   if (client.user) {
     embed.setAuthor({
@@ -173,7 +173,7 @@ function makeFailureEmbed(error, requestedEngine) {
   if (error?.code === 'NO_COMPATIBLE_ENGINE') {
     description = 'Automatic detection did not find an engine that could recover this file. Check the format coverage below or choose an engine manually.';
   } else if (error?.code === 'TIMEOUT') {
-    description = 'The selected analysis exceeded its processing window. The input was not executed. Try the matching engine again with a smaller or less complex source.';
+    description = 'The analysis exceeded its processing window. No Roblox client or live game session was started. Try a smaller or less complex source file.';
   } else if (error?.code === 'PARTIAL_RECOVERY') {
     description = 'This variant was recognized, but the engine cannot safely reconstruct complete source from it. No partial output was attached.';
   } else if (error?.code === 'UNSUPPORTED_EXTENSION') {
@@ -376,7 +376,7 @@ async function handleDeobfuscate(interaction) {
     await interaction.editReply({
       embeds: [makeEmbed({
         title: 'Source Received',
-        description: 'File downloaded. Checking the wrapper signature and matching a compatible static engine.',
+        description: 'File downloaded. Checking the wrapper signature and matching a compatible recovery engine.',
       }).addFields(
         { name: 'File', value: attachment.name.slice(0, 200), inline: true },
         { name: 'Size', value: formatBytes(Number(attachment.size)), inline: true },
@@ -406,7 +406,7 @@ async function handleDeobfuscate(interaction) {
       { name: 'Coverage note', value: result.caveat, inline: false },
       {
         name: 'Review',
-        value: 'Static recovery is not proof of behavioral equivalence. Inspect the output and do not run code you do not trust.',
+        value: 'Recovered output may be incomplete or behave differently from the original. Inspect it carefully before running.',
         inline: false,
       },
     );
