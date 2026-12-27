@@ -1,6 +1,12 @@
 'use strict';
 
 const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const { createWriteStream } = require('node:fs');
+const { Readable, Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const {
   Client,
   GatewayIntentBits,
@@ -8,7 +14,12 @@ const {
   EmbedBuilder,
 } = require('discord.js');
 const { commands } = require('./commands');
-const { ENGINE_INFO, MAX_INPUT_BYTES, runEngine } = require('./engine-runner');
+const {
+  ENGINE_INFO,
+  SUPPORTED_EXTENSIONS,
+  runAutoEngine,
+  runEngine,
+} = require('./engine-runner');
 
 const PORT = Number.parseInt(process.env.PORT || '10000', 10);
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
@@ -19,11 +30,11 @@ let activeJobs = 0;
 let botState = DISCORD_TOKEN ? 'connecting' : 'waiting_for_token';
 
 const COLORS = Object.freeze({
-  brand: 0x5865F2,
-  success: 0x2ECC71,
-  warning: 0xF1C40F,
-  danger: 0xED4245,
-  neutral: 0x2B2D31,
+  brand: 0x20242B,
+  success: 0x357A67,
+  warning: 0xB88735,
+  danger: 0xA94442,
+  neutral: 0x343A40,
 });
 
 const healthServer = http.createServer((request, response) => {
@@ -38,13 +49,14 @@ const healthServer = http.createServer((request, response) => {
       bot: botState,
       activeJobs,
       maxConcurrentJobs: MAX_CONCURRENT_JOBS,
+      engines: Object.keys(ENGINE_INFO).length,
       uptimeSeconds: Math.floor(process.uptime()),
     }));
     return;
   }
   if (request.method === 'GET' && pathname === '/') {
     response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-    response.end('ARENA Deobfuscator is online. Visit /health for service status.');
+    response.end('ARENA source recovery service is online. Visit /health for status.');
     return;
   }
   response.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
@@ -52,7 +64,7 @@ const healthServer = http.createServer((request, response) => {
 });
 
 healthServer.listen(PORT, '0.0.0.0', () => {
-  process.stdout.write(`HTTP health service listening on port ${PORT}.\n`);
+  process.stdout.write('ARENA HTTP service listening on port ' + PORT + '.\n');
 });
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -63,11 +75,11 @@ function makeEmbed({ title, description, color = COLORS.brand }) {
     .setTitle(title)
     .setDescription(description)
     .setTimestamp()
-    .setFooter({ text: 'ARENA • Static Lua / Luau Analysis' });
+    .setFooter({ text: 'ARENA  /  STATIC SOURCE RECOVERY' });
 
   if (client.user) {
     embed.setAuthor({
-      name: 'ARENA DEOBFUSCATOR',
+      name: 'ARENA TOOLING',
       iconURL: client.user.displayAvatarURL(),
     });
   }
@@ -75,14 +87,15 @@ function makeEmbed({ title, description, color = COLORS.brand }) {
 }
 
 function formatBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
 }
 
 function formatDuration(ms) {
-  if (ms < 1000) return `${ms} ms`;
-  return `${(ms / 1000).toFixed(2)} seconds`;
+  if (ms < 1000) return ms + ' ms';
+  return (ms / 1000).toFixed(2) + ' s';
 }
 
 function formatUptime(totalSeconds) {
@@ -90,36 +103,48 @@ function formatUptime(totalSeconds) {
   const hours = Math.floor((totalSeconds % 86_400) / 3_600);
   const minutes = Math.floor((totalSeconds % 3_600) / 60);
   const seconds = totalSeconds % 60;
-  return [days ? `${days}d` : null, hours ? `${hours}h` : null,
-    minutes ? `${minutes}m` : null, `${seconds}s`].filter(Boolean).join(' ');
+  return [days ? days + 'd' : null, hours ? hours + 'h' : null,
+    minutes ? minutes + 'm' : null, seconds + 's'].filter(Boolean).join(' ');
 }
 
 function isAllowedAttachment(attachment) {
-  return Boolean(attachment?.name && ['lua', 'luau', 'txt'].includes(
-    attachment.name.split('.').pop()?.toLowerCase(),
-  ));
+  const extension = path.extname(String(attachment?.name || '')).toLowerCase();
+  return Boolean(attachment?.name && SUPPORTED_EXTENSIONS.includes(extension));
 }
 
-async function readBoundedBody(response, maxBytes) {
-  if (!response.body) throw new Error('empty-download');
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new Error('download-too-large');
-      }
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    reader.releaseLock();
+async function downloadAttachmentToFile(attachment, destination) {
+  const url = new URL(attachment.url);
+  if (url.protocol !== 'https:' ||
+      !['cdn.discordapp.com', 'media.discordapp.net'].includes(url.hostname)) {
+    throw new Error('ATTACHMENT_HOST_REJECTED');
   }
-  return Buffer.concat(chunks, total);
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!response.ok || !response.body) throw new Error('ATTACHMENT_DOWNLOAD_FAILED');
+
+  const expectedSize = Number(attachment.size) || 0;
+  let downloaded = 0;
+  const verifier = new Transform({
+    transform(chunk, encoding, callback) {
+      downloaded += chunk.length;
+      if (expectedSize > 0 && downloaded > expectedSize) {
+        callback(new Error('ATTACHMENT_SIZE_MISMATCH'));
+        return;
+      }
+      callback(null, chunk);
+    },
+  });
+
+  await pipeline(
+    Readable.fromWeb(response.body),
+    verifier,
+    createWriteStream(destination, { flags: 'wx', mode: 0o600 }),
+  );
+
+  if (downloaded <= 0 || (expectedSize > 0 && downloaded !== expectedSize)) {
+    throw new Error('ATTACHMENT_SIZE_MISMATCH');
+  }
+  return downloaded;
 }
 
 function canStartJob(userId) {
@@ -130,64 +155,129 @@ function canStartJob(userId) {
   return true;
 }
 
+function reasonLabel(code) {
+  const labels = {
+    TIMEOUT: 'Processing timed out',
+    PARTIAL_RECOVERY: 'The format was recognized, but full source recovery is not supported',
+    UNSUPPORTED_FORMAT: 'The engine did not recognize this protection format',
+    ENGINE_REJECTED: 'The engine rejected this input',
+    ENGINE_NOT_AVAILABLE: 'The engine runtime is unavailable',
+    NO_OUTPUT: 'The engine did not produce an output file',
+  };
+  return labels[code] || 'No compatible output was produced';
+}
+
+function makeFailureEmbed(error, requestedEngine) {
+  let description = 'ARENA could not produce a verified source file from this upload.';
+
+  if (error?.code === 'NO_COMPATIBLE_ENGINE') {
+    description = 'Automatic detection did not find an engine that could recover this file. Check the format coverage below or choose an engine manually.';
+  } else if (error?.code === 'TIMEOUT') {
+    description = 'The selected analysis exceeded its processing window. The input was not executed. Try the matching engine again with a smaller or less complex source.';
+  } else if (error?.code === 'PARTIAL_RECOVERY') {
+    description = 'This variant was recognized, but the engine cannot safely reconstruct complete source from it. No partial output was attached.';
+  } else if (error?.code === 'UNSUPPORTED_EXTENSION') {
+    description = 'Supported file extensions: ' + SUPPORTED_EXTENSIONS.map((value) => value).join(', ') + '.';
+  } else if (error?.code === 'ENGINE_NOT_AVAILABLE') {
+    description = 'The selected engine could not start because a required runtime or engine file is unavailable. This is a service configuration issue.';
+  } else if (error?.message === 'ATTACHMENT_DOWNLOAD_FAILED') {
+    description = 'Discord did not return the uploaded file. Please upload it again.';
+  } else if (error?.message === 'ATTACHMENT_SIZE_MISMATCH') {
+    description = 'The downloaded file size did not match Discord attachment metadata. Please upload the file again.';
+  }
+
+  const embed = makeEmbed({
+    title: error?.code === 'NO_COMPATIBLE_ENGINE' ? 'No Compatible Engine' : 'Recovery Failed',
+    description,
+    color: COLORS.danger,
+  });
+
+  if (error?.attempts?.length) {
+    const lines = error.attempts.map((attempt) =>
+      '• **' + attempt.label + '** — ' + reasonLabel(attempt.reason));
+    embed.addFields({
+      name: 'Detection report',
+      value: lines.join('\n').slice(0, 1024),
+      inline: false,
+    });
+  } else if (requestedEngine && requestedEngine !== 'auto') {
+    embed.addFields({
+      name: 'Selected engine',
+      value: ENGINE_INFO[requestedEngine]?.label || requestedEngine,
+      inline: true,
+    });
+  }
+
+  embed.addFields({
+    name: 'Next step',
+    value: 'Run /engines to review supported variants. Automatic detection checks known signatures and then uses conservative fallback checks.',
+    inline: false,
+  });
+  return embed;
+}
+
 async function handleEngines(interaction) {
   const embed = makeEmbed({
-    title: 'Supported Engines',
-    description: 'Choose the engine that matches the protection family of your source file. Detection is not guaranteed; each engine only supports specific formats.',
+    title: 'Engine Directory',
+    description: 'Automatic detection is enabled by default. Use the optional engine setting in /deobfuscate to force a specific decoder.',
   });
 
   for (const [key, engine] of Object.entries(ENGINE_INFO)) {
     embed.addFields({
-      name: `${engine.label}  •  ${key}`,
-      value: `**Method:** ${engine.type}\n**Compatibility:** ${engine.caveat}`,
+      name: engine.label + '  /  ' + key,
+      value: '**Method:** ' + engine.type + '\n**Coverage:** ' + engine.caveat,
       inline: false,
     });
   }
 
   embed.addFields({
-    name: 'Processing policy',
-    value: 'Source files are treated as data and are not executed by the bot. Results can be incomplete and are not guaranteed to be equivalent to the original program.',
+    name: 'Execution model',
+    value: 'Uploaded Lua/Luau is parsed as data. ARENA does not run the submitted script. Incomplete or unsupported variants are rejected instead of returning a guessed source file.',
     inline: false,
   });
-
   await interaction.reply({ embeds: [embed], ephemeral: true });
 }
 
 async function handleHelp(interaction) {
   const embed = makeEmbed({
-    title: 'Command Guide',
-    description: 'ARENA provides static Lua/Luau source analysis through a small set of dedicated engines.',
+    title: 'Command Reference',
+    description: 'ARENA is a static Lua/Luau source-recovery utility.',
   });
 
   embed.addFields(
     {
       name: '/deobfuscate',
-      value: 'Submit a source file and select its matching engine. The recovered output is returned as a downloadable attachment.',
+      value: 'Upload a source file. The engine is detected automatically unless you select an override.',
       inline: false,
     },
     {
       name: '/engines',
-      value: 'View supported protection families, engine methods, and compatibility notes.',
+      value: 'List supported protection formats and known limitations.',
       inline: false,
     },
     {
       name: '/status',
-      value: 'View the current bot connection, uptime, and job queue usage.',
+      value: 'View connection state, latency, uptime, and active jobs.',
       inline: false,
     },
     {
       name: 'Accepted files',
-      value: '`.lua`, `.luau`, and `.txt` • Maximum input size: **2 MB**.',
+      value: '.lua  .luau  .lus  .txt',
       inline: true,
     },
     {
-      name: 'Usage limits',
-      value: '15-second per-user cooldown • 2 concurrent jobs • 30-second engine timeout.',
+      name: 'Upload size',
+      value: 'ARENA does not apply an additional fixed upload-size cap. Discord attachment limits, engine limits, and available service memory still apply.',
+      inline: true,
+    },
+    {
+      name: 'Queue',
+      value: '15-second per-user cooldown · 2 concurrent jobs · engine-specific processing timeout.',
       inline: true,
     },
     {
       name: 'Important',
-      value: 'Only submit code you own or are authorized to inspect. Static recovery may be partial. Never assume generated output is safe to run.',
+      value: 'Use only source you own or are authorized to inspect. Recovered code can be incomplete; inspect it before use.',
       inline: false,
     },
   );
@@ -198,31 +288,31 @@ async function handleHelp(interaction) {
 async function handleStatus(interaction) {
   const embed = makeEmbed({
     title: 'Service Status',
-    description: 'Live runtime information for the ARENA Discord bot.',
+    description: 'Current ARENA runtime state.',
     color: botState === 'online' ? COLORS.success : COLORS.warning,
   });
 
   embed.addFields(
-    { name: 'Discord connection', value: botState === 'online' ? '🟢 Online' : `🟡 ${botState}`, inline: true },
-    { name: 'Gateway latency', value: client.ws.ping >= 0 ? `${Math.round(client.ws.ping)} ms` : 'Unavailable', inline: true },
+    { name: 'Discord', value: botState === 'online' ? 'Online' : botState, inline: true },
+    { name: 'Gateway ping', value: client.ws.ping >= 0 ? Math.round(client.ws.ping) + ' ms' : 'Unavailable', inline: true },
     { name: 'Uptime', value: formatUptime(Math.floor(process.uptime())), inline: true },
-    { name: 'Active jobs', value: `${activeJobs} / ${MAX_CONCURRENT_JOBS}`, inline: true },
-    { name: 'Available engines', value: String(Object.keys(ENGINE_INFO).length), inline: true },
-    { name: 'Runtime', value: `Node.js ${process.versions.node}`, inline: true },
+    { name: 'Active jobs', value: activeJobs + ' / ' + MAX_CONCURRENT_JOBS, inline: true },
+    { name: 'Engines', value: String(Object.keys(ENGINE_INFO).length), inline: true },
+    { name: 'Runtime', value: 'Node.js ' + process.versions.node, inline: true },
   );
 
   await interaction.reply({ embeds: [embed], ephemeral: true });
 }
 
 async function handleDeobfuscate(interaction) {
-  const engine = interaction.options.getString('engine', true);
+  const requestedEngine = interaction.options.getString('engine') || 'auto';
   const attachment = interaction.options.getAttachment('file', true);
 
   if (!isAllowedAttachment(attachment)) {
     await interaction.reply({
       embeds: [makeEmbed({
         title: 'Unsupported File',
-        description: 'Please upload a `.lua`, `.luau`, or `.txt` source file.',
+        description: 'Upload a .lua, .luau, .lus, or .txt source file.',
         color: COLORS.danger,
       })],
       ephemeral: true,
@@ -230,11 +320,23 @@ async function handleDeobfuscate(interaction) {
     return;
   }
 
-  if (Number(attachment.size) <= 0 || Number(attachment.size) > MAX_INPUT_BYTES) {
+  if (Number(attachment.size) <= 0) {
     await interaction.reply({
       embeds: [makeEmbed({
-        title: 'Invalid File Size',
-        description: 'The uploaded file must be larger than 0 bytes and no bigger than **2 MB**.',
+        title: 'Empty File',
+        description: 'The uploaded file is empty. Choose a non-empty source file.',
+        color: COLORS.danger,
+      })],
+      ephemeral: true,
+    });
+    return;
+  }
+
+  if (requestedEngine !== 'auto' && !ENGINE_INFO[requestedEngine]) {
+    await interaction.reply({
+      embeds: [makeEmbed({
+        title: 'Unknown Engine',
+        description: 'Select Automatic detection or one of the engines listed in /engines.',
         color: COLORS.danger,
       })],
       ephemeral: true,
@@ -246,10 +348,10 @@ async function handleDeobfuscate(interaction) {
     const busy = activeJobs >= MAX_CONCURRENT_JOBS;
     await interaction.reply({
       embeds: [makeEmbed({
-        title: busy ? 'Service Busy' : 'Please Wait',
+        title: busy ? 'Queue Full' : 'Cooldown Active',
         description: busy
-          ? 'All processing slots are currently occupied. Please try again shortly.'
-          : 'You can submit another file after the **15-second cooldown**.',
+          ? 'Both processing slots are occupied. Submit the file again when a slot is free.'
+          : 'You can submit another file after the 15-second cooldown.',
         color: COLORS.warning,
       })],
       ephemeral: true,
@@ -259,75 +361,74 @@ async function handleDeobfuscate(interaction) {
 
   activeJobs += 1;
   const startedAt = Date.now();
+  let workDir = null;
+
   try {
     await interaction.deferReply({ ephemeral: true });
+    workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'arena-job-'));
+    const extension = path.extname(attachment.name).toLowerCase();
+    const inputPath = path.join(workDir, 'input' + extension);
+
     await interaction.editReply({
       embeds: [makeEmbed({
-        title: 'Analysis in Progress',
-        description: 'Your file has been received. The selected static engine is processing it now.',
+        title: 'Source Received',
+        description: 'File downloaded. Checking the wrapper signature and matching a compatible static engine.',
       }).addFields(
-        { name: 'Selected engine', value: ENGINE_INFO[engine]?.label || engine, inline: true },
-        { name: 'Input file', value: attachment.name.slice(0, 200), inline: true },
-        { name: 'File size', value: formatBytes(Number(attachment.size)), inline: true },
+        { name: 'File', value: attachment.name.slice(0, 200), inline: true },
+        { name: 'Size', value: formatBytes(Number(attachment.size)), inline: true },
+        { name: 'Mode', value: requestedEngine === 'auto' ? 'Automatic' : 'Manual override', inline: true },
       )],
     });
 
-    const fileUrl = new URL(attachment.url);
-    if (fileUrl.protocol !== 'https:' ||
-        !['cdn.discordapp.com', 'media.discordapp.net'].includes(fileUrl.hostname)) {
-      throw new Error('invalid-attachment-host');
-    }
+    const inputBytes = await downloadAttachmentToFile(attachment, inputPath);
+    const result = requestedEngine === 'auto'
+      ? await runAutoEngine({ inputPath, filename: attachment.name, workDir })
+      : await runEngine({ engine: requestedEngine, inputPath, filename: attachment.name, workDir });
 
-    const download = await fetch(fileUrl, { signal: AbortSignal.timeout(15_000) });
-    if (!download.ok) throw new Error('attachment-download-failed');
-    const declaredLength = Number(download.headers.get('content-length') || 0);
-    if (declaredLength > MAX_INPUT_BYTES) throw new Error('download-too-large');
-    const source = await readBoundedBody(download, MAX_INPUT_BYTES);
-    if (source.length === 0 || source.length > MAX_INPUT_BYTES) throw new Error('invalid-input-size');
-
-    const result = await runEngine({ engine, source, filename: attachment.name });
     const elapsed = Date.now() - startedAt;
     const embed = makeEmbed({
-      title: 'Analysis Completed',
-      description: 'The engine finished processing your file. The recovered source is attached below.',
+      title: 'Source Recovery Complete',
+      description: 'The selected engine produced an output file. Review the recovered source before using it.',
       color: COLORS.success,
     });
 
     embed.addFields(
       { name: 'Engine', value: result.engine, inline: true },
-      { name: 'Input file', value: attachment.name.slice(0, 200), inline: true },
-      { name: 'Input size', value: formatBytes(source.length), inline: true },
-      { name: 'Processing time', value: formatDuration(elapsed), inline: true },
-      { name: 'Output', value: `\`${result.outputName}\`\ • Attached below`, inline: true },
-      { name: 'Compatibility note', value: result.caveat, inline: false },
+      { name: 'Detection', value: requestedEngine === 'auto' ? 'Automatic' : 'Manual', inline: true },
+      { name: 'Input', value: formatBytes(inputBytes), inline: true },
+      { name: 'Output', value: formatBytes(result.outputBytes), inline: true },
+      { name: 'Elapsed', value: formatDuration(elapsed), inline: true },
+      { name: 'File', value: attachment.name.slice(0, 200), inline: true },
+      { name: 'Coverage note', value: result.caveat, inline: false },
+      {
+        name: 'Review',
+        value: 'Static recovery is not proof of behavioral equivalence. Inspect the output and do not run code you do not trust.',
+        inline: false,
+      },
     );
 
-    embed.addFields({
-      name: 'Review before use',
-      value: 'Recovery may be partial or inaccurate. Inspect the output carefully and only use code you trust.',
-      inline: false,
-    });
-
-    const files = [new AttachmentBuilder(result.output, { name: result.outputName })];
+    const files = [new AttachmentBuilder(result.outputPath, { name: result.outputName })];
     if (result.diagnostics) {
       files.push(new AttachmentBuilder(result.diagnostics, { name: 'diagnostics.json' }));
       embed.addFields({
         name: 'Diagnostics',
-        value: 'A static analysis diagnostics report is also attached.',
+        value: 'The engine also returned a static analysis report.',
         inline: false,
       });
     }
 
     await interaction.editReply({ embeds: [embed], files });
-  } catch {
+  } catch (error) {
+    const code = error?.code || error?.message || 'UNKNOWN';
+    const engine = error?.engine || requestedEngine;
+    process.stderr.write('Deobfuscation job failed: code=' + String(code).slice(0, 80) +
+      ' engine=' + String(engine).slice(0, 40) + '.\n');
     await interaction.editReply({
-      embeds: [makeEmbed({
-        title: 'Analysis Failed',
-        description: 'The selected engine could not process this file. The format may be unsupported, the input may be malformed, or the analysis may have exceeded its time limit. Try a compatible engine and review the supported formats with `/engines`.',
-        color: COLORS.danger,
-      })],
+      embeds: [makeFailureEmbed(error, requestedEngine)],
+      files: [],
     }).catch(() => {});
   } finally {
+    if (workDir) await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
     activeJobs = Math.max(0, activeJobs - 1);
     const cutoff = Date.now() - USER_COOLDOWN_MS * 4;
     for (const [id, timestamp] of activeUsers) {
@@ -355,7 +456,7 @@ client.on('interactionCreate', async (interaction) => {
     if (interaction.deferred || interaction.replied) {
       await interaction.editReply(reply).catch(() => {});
     } else {
-      await interaction.reply(reply).catch(() => {});
+      await interaction.reply({ ...reply, ephemeral: true }).catch(() => {});
     }
   }
 });
@@ -364,11 +465,11 @@ client.once('ready', async () => {
   botState = 'online';
   try {
     await client.application.commands.set(commands);
-    process.stdout.write('Slash commands registered.\n');
+    process.stdout.write('ARENA slash commands registered.\n');
   } catch {
     process.stderr.write('Slash command registration failed. Check application permissions.\n');
   }
-  process.stdout.write('Discord bot is online.\n');
+  process.stdout.write('ARENA Discord client is online.\n');
 });
 
 if (DISCORD_TOKEN) {
@@ -377,7 +478,7 @@ if (DISCORD_TOKEN) {
     process.stderr.write('Discord login failed. Check DISCORD_TOKEN in Render environment.\n');
   });
 } else {
-  process.stderr.write('DISCORD_TOKEN is not set; HTTP health endpoint is active but bot is offline.\n');
+  process.stderr.write('DISCORD_TOKEN is not set; HTTP health endpoint is active but Discord bot is offline.\n');
 }
 
 async function shutdown() {
