@@ -12,6 +12,7 @@ git -C "$TEMP_DIR" init -q
 git -C "$TEMP_DIR" remote add origin "$SOURCE_REPO"
 git -C "$TEMP_DIR" config core.sparseCheckout true
 cat > "$TEMP_DIR/.git/info/sparse-checkout" <<'PATTERNS'
+/Deobfuscators/WeAreDevs-Deobfuscator/**
 /Deobfuscators/IronveilV1/LICENSE
 /Deobfuscators/IronveilV1/README.md
 /Deobfuscators/IronveilV1/deobfuscator/**
@@ -28,6 +29,55 @@ PATTERNS
 
 git -C "$TEMP_DIR" fetch --depth 1 --filter=blob:none origin "$SOURCE_COMMIT"
 git -C "$TEMP_DIR" checkout -q --detach FETCH_HEAD
+
+cp -a "$TEMP_DIR/Deobfuscators/WeAreDevs-Deobfuscator" "$DESTINATION/WeAreDevs-Deobfuscator"
+
+# The pinned upstream snapshot is missing tokens.js and the optional 06-proxy
+# pass. Restore the lexer token table and skip only that absent pass so the
+# remaining static pipeline can load and run.
+cat > "$DESTINATION/WeAreDevs-Deobfuscator/src/lua/tokens.js" <<'TOKENS'
+'use strict';
+
+const TokenKind = Object.freeze({
+  Eof: 'Eof',
+  Keyword: 'Keyword',
+  Name: 'Name',
+  Number: 'Number',
+  String: 'String',
+  Symbol: 'Symbol',
+});
+
+const KEYWORDS = new Set([
+  'and', 'break', 'do', 'else', 'elseif', 'end', 'false',
+  'for', 'function', 'goto', 'if', 'in', 'local', 'nil',
+  'not', 'or', 'repeat', 'return', 'then', 'true', 'until',
+  'while', 'continue',
+]);
+
+const SYMBOLS = Object.freeze([
+  '...', '..=', '==', '~=', '<=', '>=', '//', '<<', '>>', '::',
+  '+=', '-=', '*=', '/=', '%=', '^=', '..',
+  '+', '-', '*', '/', '%', '^', '#', '&', '~', '|',
+  '<', '>', '=', '(', ')', '{', '}', '[', ']',
+  ';', ':', ',', '.',
+]);
+
+module.exports = { TokenKind, KEYWORDS, SYMBOLS };
+TOKENS
+
+python3 - "$DESTINATION/WeAreDevs-Deobfuscator/src/pipeline.js" <<'PY'
+from pathlib import Path
+import sys
+
+pipeline = Path(sys.argv[1])
+source = pipeline.read_text()
+source = source.replace("  require('./steps/06-proxy'),\\n", "")
+source = source.replace("const SETTLE = ['03-str', '06-proxy', '07-opt'];",
+                        "const SETTLE = ['03-str', '07-opt'];")
+if "require('./steps/06-proxy')" in source or "'06-proxy'" in source:
+    raise SystemExit("WeAreDevs patch did not remove missing 06-proxy references")
+pipeline.write_text(source)
+PY
 
 cp -a "$TEMP_DIR/Deobfuscators/IronveilV1" "$DESTINATION/IronveilV1"
 cp -a "$TEMP_DIR/Deobfuscators/LuauVMP" "$DESTINATION/LuauVMP"
