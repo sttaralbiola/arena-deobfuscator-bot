@@ -272,23 +272,18 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
       ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.hercules });
     } else if (engine === 'luraph') {
       const root = path.join(ENGINE_ROOT, 'Luraph-Deobfuscator');
-      const memoryKbRaw = Number.parseInt(process.env.LURAPH_JOB_MEM_KB || '393216', 10);
-      const memoryKb = Number.isInteger(memoryKbRaw) && memoryKbRaw >= 262144
-        ? memoryKbRaw
-        : 393216;
+      const heapMbRaw = Number.parseInt(process.env.LURAPH_NODE_HEAP_MB || '192', 10);
+      const heapMb = Number.isInteger(heapMbRaw) && heapMbRaw >= 96 && heapMbRaw <= 512
+        ? heapMbRaw
+        : 192;
       const engineArgs = [
+        `--max-old-space-size=${heapMb}`,
         path.join(root, 'deob.js'), inputPath, '-o', outputPath,
         '--timeout', '180', '--budget', '90', '--max-runs', '4', '--devirt-rounds', '80',
       ];
-      if (process.platform === 'linux') {
-        await runProcess('prlimit', [
-          '--as=' + memoryKb, '--', process.execPath, ...engineArgs,
-        ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.luraph });
-      } else {
-        await runProcess(process.execPath, engineArgs, {
-          ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.luraph,
-        });
-      }
+      await runProcess(process.execPath, engineArgs, {
+        ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.luraph,
+      });
     }
 
     const outputBytes = await validateOutput(outputPath, engine);
