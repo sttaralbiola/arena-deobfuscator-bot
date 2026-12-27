@@ -199,6 +199,20 @@ function classifyFailure(engine, error) {
   return 'ENGINE_REJECTED';
 }
 
+function isLuraphPartialOutput(output, diagnostics = '') {
+  const combined = String(diagnostics || '') + '\n' + String(output || '');
+
+  // The upstream Luraph CLI can exit successfully and leave a .devirt file
+  // even after its Python lifter failed. Never treat those files as source.
+  if (/(?:^|\n)\[!\]\s*devirtualization failed:/i.test(combined)) return true;
+  if (/(?:^|\n)\[!\]\s*devirtualization produced no output/i.test(combined)) return true;
+  if (/error\s*\(\s*["']devirt:/i.test(output)) return true;
+  if (/\bdevirt:\s*(?:buffer\.readu8 failed|index nil|call of unknown VM function)/i.test(combined)) return true;
+  if (/unpack_from requires a buffer of at least \d+ bytes/i.test(combined)) return true;
+
+  return false;
+}
+
 async function validateOutput(outputPath, engine) {
   let stat;
   try {
@@ -281,7 +295,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
         path.join(root, 'deob.js'), inputPath, '-o', outputPath,
         '--timeout', '180', '--budget', '90', '--max-runs', '4', '--devirt-rounds', '80',
       ];
-      await runProcess(process.execPath, engineArgs, {
+      const processResult = await runProcess(process.execPath, engineArgs, {
         ...common,
         cwd: root,
         timeoutMs: ENGINE_TIMEOUTS_MS.luraph,
@@ -291,6 +305,22 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
           LURAPH_PYTHON_MEM_KB: process.env.LURAPH_PYTHON_MEM_KB || '1048576',
         },
       });
+      let recovered = '';
+      try {
+        recovered = await fs.readFile(outputPath, 'utf8');
+      } catch {
+        throw new EngineError('NO_OUTPUT', engine);
+      }
+      if (isLuraphPartialOutput(
+        recovered,
+        processResult.stderr + '\n' + processResult.stdout,
+      )) {
+        throw new EngineError(
+          'PARTIAL_RECOVERY',
+          engine,
+          'Luraph produced unresolved VM operations or a failed devirtualization trace',
+        );
+      }
     }
 
     const outputBytes = await validateOutput(outputPath, engine);
@@ -348,6 +378,7 @@ module.exports = {
   ENGINE_INFO,
   SUPPORTED_EXTENSIONS,
   detectEngineCandidates,
+  isLuraphPartialOutput,
   isSupportedExtension,
   runAutoEngine,
   runEngine,
