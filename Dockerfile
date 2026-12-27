@@ -19,6 +19,13 @@ RUN npm install --omit=dev --no-audit --no-fund
 COPY scripts/fetch-engines.sh ./scripts/fetch-engines.sh
 RUN bash ./scripts/fetch-engines.sh /app/engines
 RUN python3 /app/engines/Luraph-Deobfuscator/build_luau.py --portable --jobs 2
+RUN LURAPH_LUAU_MEM_KB=393216 node /app/engines/Luraph-Deobfuscator/deob.js \
+    /app/engines/Luraph-Deobfuscator/test-fixtures/5ae248d6527b5c01.lua \
+    -o /tmp/luraph-recovery-smoke.lua \
+    --timeout 90 --budget 30 --max-runs 4 --devirt-rounds 80 \
+    && test -s /tmp/luraph-recovery-smoke.lua \
+    && grep -Fq 'print("hello")' /tmp/luraph-recovery-smoke.lua \
+    && /app/engines/Luraph-Deobfuscator/bin/luau-ast /tmp/luraph-recovery-smoke.lua > /dev/null
 
 COPY src ./src
 COPY test ./test
