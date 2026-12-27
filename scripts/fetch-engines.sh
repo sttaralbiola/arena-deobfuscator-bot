@@ -89,4 +89,4 @@ cp -a "$TEMP_DIR/Deobfuscators/Luast/deobfuscator/requirements.txt" "$DESTINATIO
 cp -a "$TEMP_DIR/Deobfuscators/Luast/deobfuscator/luastdeob" "$DESTINATION/Luast/deobfuscator/luastdeob"
 cp -a "$TEMP_DIR/Deobfuscators/Hercules" "$DESTINATION/Hercules"
 
-printf 'Installed four curated static engines at %s (commit %s).\n' "$DESTINATION" "$SOURCE_COMMIT"
+printf 'Installed five curated static engines at %s (commit %s).\n' "$DESTINATION" "$SOURCE_COMMIT"
