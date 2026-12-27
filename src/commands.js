@@ -21,6 +21,7 @@ const commands = [
         { name: 'MoonVeil V1.4.5', value: 'luauvmp' },
         { name: 'Luast V1.0.x / V1.1.3 Level 1', value: 'luast' },
         { name: 'Hercules', value: 'hercules' },
+        { name: 'Luraph v15 / v15.2', value: 'luraph' },
       )),
   new SlashCommandBuilder()
     .setName('engines')
