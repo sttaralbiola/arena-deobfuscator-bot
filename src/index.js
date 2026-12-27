@@ -158,7 +158,7 @@ function canStartJob(userId) {
 function reasonLabel(code) {
   const labels = {
     TIMEOUT: 'Processing timed out',
-    PARTIAL_RECOVERY: 'The format was recognized, but full source recovery is not supported',
+    PARTIAL_RECOVERY: 'The engine found unresolved VM operations and discarded its incomplete output',
     UNSUPPORTED_FORMAT: 'The engine did not recognize this protection format',
     ENGINE_REJECTED: 'The engine rejected this input',
     ENGINE_NOT_AVAILABLE: 'The engine runtime is unavailable',
@@ -175,7 +175,7 @@ function makeFailureEmbed(error, requestedEngine) {
   } else if (error?.code === 'TIMEOUT') {
     description = 'The analysis exceeded its processing window. No Roblox client or live game session was started. Try a smaller or less complex source file.';
   } else if (error?.code === 'PARTIAL_RECOVERY') {
-    description = 'This variant was recognized, but the engine cannot safely reconstruct complete source from it. No partial output was attached.';
+    description = 'The engine recognized the protection, but its VM lifter left unresolved operations or reported an internal devirtualization error. The incomplete output was discarded; no broken source file was attached.';
   } else if (error?.code === 'UNSUPPORTED_EXTENSION') {
     description = 'Supported file extensions: ' + SUPPORTED_EXTENSIONS.map((value) => value).join(', ') + '.';
   } else if (error?.code === 'ENGINE_NOT_AVAILABLE') {
