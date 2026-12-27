@@ -193,7 +193,7 @@ new = """        const pythonBin = getPythonBin();
         const pyMemoryKb = Number.isInteger(pyMemoryRaw) && pyMemoryRaw >= 65536 ? pyMemoryRaw : 393216;
         const pythonCommand = process.platform === 'linux' ? 'prlimit' : pythonBin;
         const pythonArgs = process.platform === 'linux'
-          ? [\`--as=\${pyMemoryKb * 1024}\`, '--', pythonBin, bridgePy, 'pipeline', cfgPath]
+          ? ['--as=' + String(pyMemoryKb * 1024), '--', pythonBin, bridgePy, 'pipeline', cfgPath]
           : [bridgePy, 'pipeline', cfgPath];
         try {
           execFileSync(pythonCommand, pythonArgs, {
