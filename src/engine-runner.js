@@ -74,11 +74,11 @@ function detectEngineCandidates(sample, filename = 'input.lua') {
     if (ENGINE_INFO[key] && !found.includes(key)) found.push(key);
   };
 
-  const luraphHeader = /This file was protected using Luraph Obfuscator v1[45](?:\\.\\d+)?/i.test(head.slice(0, 2048));
+  const luraphHeader = /This file was protected using Luraph Obfuscator v1[45](?:\.\d+)?/i.test(head.slice(0, 2048));
   const luraphPrefix = head.slice(0, 128 * 1024);
-  const luraphVmShape = /return\\s+setmetatable\\(\\{/i.test(luraphPrefix) &&
-    (/\\[\\d+\\]=(?:bit32|buffer|string|table|math)\\.\\w+/.test(luraphPrefix) ||
-     /\\bLPH_(?:ENCSTR|ENCFUNC|CRASH)\\b/.test(luraphPrefix));
+  const luraphVmShape = /return\s+setmetatable\(\{/i.test(luraphPrefix) &&
+    (/\[\d+\]=(?:bit32|buffer|string|table|math)\.\w+/.test(luraphPrefix) ||
+     /\bLPH_(?:ENCSTR|ENCFUNC|CRASH)\b/.test(luraphPrefix));
   if (luraphHeader || luraphVmShape) add('luraph');
 
   if (/^\s*--[^\r\n]*\bluast\s+v?1\.\d+(?:\.\d+)?/im.test(firstLines) ||
