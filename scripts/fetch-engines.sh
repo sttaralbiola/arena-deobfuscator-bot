@@ -12,7 +12,6 @@ git -C "$TEMP_DIR" init -q
 git -C "$TEMP_DIR" remote add origin "$SOURCE_REPO"
 git -C "$TEMP_DIR" config core.sparseCheckout true
 cat > "$TEMP_DIR/.git/info/sparse-checkout" <<'PATTERNS'
-/Deobfuscators/WeAreDevs-Deobfuscator/**
 /Deobfuscators/IronveilV1/LICENSE
 /Deobfuscators/IronveilV1/README.md
 /Deobfuscators/IronveilV1/deobfuscator/**
@@ -30,37 +29,6 @@ PATTERNS
 git -C "$TEMP_DIR" fetch --depth 1 --filter=blob:none origin "$SOURCE_COMMIT"
 git -C "$TEMP_DIR" checkout -q --detach FETCH_HEAD
 
-cp -a "$TEMP_DIR/Deobfuscators/WeAreDevs-Deobfuscator" "$DESTINATION/WeAreDevs-Deobfuscator"
-cat > "$DESTINATION/WeAreDevs-Deobfuscator/src/lua/tokens.js" <<'TOKENS'
-'use strict';
-
-const TokenKind = Object.freeze({
-  Eof: 'Eof',
-  Keyword: 'Keyword',
-  Name: 'Name',
-  Number: 'Number',
-  String: 'String',
-  Symbol: 'Symbol',
-});
-
-const KEYWORDS = new Set([
-  'and', 'break', 'do', 'else', 'elseif', 'end', 'false',
-  'for', 'function', 'goto', 'if', 'in', 'local', 'nil',
-  'not', 'or', 'repeat', 'return', 'then', 'true', 'until',
-  'while', 'continue',
-]);
-
-// Longest operators come first so the lexer uses maximal munch.
-const SYMBOLS = Object.freeze([
-  '...', '..=', '==', '~=', '<=', '>=', '//', '<<', '>>', '::',
-  '+=', '-=', '*=', '/=', '%=', '^=', '..',
-  '+', '-', '*', '/', '%', '^', '#', '&', '~', '|',
-  '<', '>', '=', '(', ')', '{', '}', '[', ']',
-  ';', ':', ',', '.',
-]);
-
-module.exports = { TokenKind, KEYWORDS, SYMBOLS };
-TOKENS
 cp -a "$TEMP_DIR/Deobfuscators/IronveilV1" "$DESTINATION/IronveilV1"
 cp -a "$TEMP_DIR/Deobfuscators/LuauVMP" "$DESTINATION/LuauVMP"
 mkdir -p "$DESTINATION/Luast/deobfuscator"
@@ -71,4 +39,4 @@ cp -a "$TEMP_DIR/Deobfuscators/Luast/deobfuscator/requirements.txt" "$DESTINATIO
 cp -a "$TEMP_DIR/Deobfuscators/Luast/deobfuscator/luastdeob" "$DESTINATION/Luast/deobfuscator/luastdeob"
 cp -a "$TEMP_DIR/Deobfuscators/Hercules" "$DESTINATION/Hercules"
 
-printf 'Installed five curated static engines at %s (commit %s).\n' "$DESTINATION" "$SOURCE_COMMIT"
+printf 'Installed four curated static engines at %s (commit %s).\n' "$DESTINATION" "$SOURCE_COMMIT"
