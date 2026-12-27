@@ -6,7 +6,13 @@ const { spawn } = require('node:child_process');
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const ENGINE_ROOT = path.join(APP_ROOT, 'engines');
-const ENGINE_TIMEOUT_MS = 30_000;
+const ENGINE_TIMEOUTS_MS = Object.freeze({
+  wrd: 90_000,
+  ironveil: 60_000,
+  luauvmp: 120_000,
+  luast: 120_000,
+  hercules: 60_000,
+});
 const MAX_LOG_BYTES = 12 * 1024;
 
 const SUPPORTED_EXTENSIONS = Object.freeze(['.lua', '.luau', '.lus', '.txt']);
@@ -152,6 +158,7 @@ function runProcess(command, args, options = {}) {
 }
 
 function classifyFailure(engine, error) {
+  if (error instanceof EngineError && error.code !== 'ENGINE_FAILED') return error.code;
   if (error?.code === 'TIMEOUT') return 'TIMEOUT';
   if (error?.code === 'ENGINE_START_FAILED') return 'ENGINE_NOT_AVAILABLE';
 
@@ -194,12 +201,12 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
       const root = path.join(ENGINE_ROOT, 'WeAreDevs-Deobfuscator');
       await runProcess(process.execPath, [
         path.join(root, 'bot-adapter.js'), inputPath, outputPath,
-      ], { ...common, cwd: root });
+      ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.wrd });
     } else if (engine === 'ironveil') {
       const root = path.join(ENGINE_ROOT, 'IronveilV1', 'deobfuscator');
       await runProcess(process.execPath, [
         path.join(root, 'index.js'), inputPath, outputPath,
-      ], { ...common, cwd: root });
+      ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.ironveil });
     } else if (engine === 'luauvmp') {
       const root = path.join(ENGINE_ROOT, 'LuauVMP');
       const outputBase = path.join(workDir, 'moonveil-result');
@@ -208,6 +215,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
       ], {
         ...common,
         cwd: root,
+        timeoutMs: ENGINE_TIMEOUTS_MS.luauvmp,
         env: { ...process.env, PYTHONPATH: root, PYTHONDONTWRITEBYTECODE: '1' },
       });
       const vmpOutput = outputBase + '.deobf.lua';
@@ -224,7 +232,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
       ], {
         ...common,
         cwd: root,
-        timeoutMs: 45_000,
+        timeoutMs: ENGINE_TIMEOUTS_MS.luast,
         env: {
           ...process.env,
           PYTHONPATH: root,
@@ -237,7 +245,7 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
       await runProcess(process.env.PYTHON || 'python3', [
         path.join(root, 'deobfhercules.py'), inputPath, outputPath,
         '--mode', 'decompiled', '--timeout', '30',
-      ], { ...common, cwd: root, timeoutMs: 35_000 });
+      ], { ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.hercules });
     }
 
     const outputBytes = await validateOutput(outputPath, engine);
