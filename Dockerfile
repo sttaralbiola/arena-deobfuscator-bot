@@ -19,10 +19,18 @@ RUN npm install --omit=dev --no-audit --no-fund
 COPY scripts/fetch-engines.sh ./scripts/fetch-engines.sh
 RUN bash ./scripts/fetch-engines.sh /app/engines
 RUN python3 /app/engines/Luraph-Deobfuscator/build_luau.py --portable --jobs 2
-RUN LURAPH_LUAU_MEM_KB=393216 node /app/engines/Luraph-Deobfuscator/deob.js \
-    /app/engines/Luraph-Deobfuscator/test-fixtures/5ae248d6527b5c01.lua \
-    -o /tmp/luraph-recovery-smoke.lua \
-    --timeout 90 --budget 30 --max-runs 4 --devirt-rounds 80 \
+RUN set -eu \
+    && git init -q /tmp/luraph-builder-license \
+    && git -C /tmp/luraph-builder-license remote add origin https://github.com/ServerDeadd/Luraph-v15.1-Deobfuscator.git \
+    && git -C /tmp/luraph-builder-license fetch --depth 1 --filter=blob:none origin 337d9563202559c092a7a9618c4ac284aceae385 \
+    && git -C /tmp/luraph-builder-license show FETCH_HEAD:LICENSE > /app/engines/Luraph-Deobfuscator/LICENSE-LUAU-BUILDER \
+    && git init -q /tmp/luraph-fixture \
+    && git -C /tmp/luraph-fixture remote add origin https://github.com/caomod2077/Deobfuscator-Luraph-V15.git \
+    && git -C /tmp/luraph-fixture fetch --depth 1 --filter=blob:none origin d941f25ccc8c6d0cd519aeaf00433dbba96c554b \
+    && git -C /tmp/luraph-fixture show FETCH_HEAD:sample/5ae248d6527b5c01.lua > /tmp/luraph-smoke-input.lua \
+    && LURAPH_LUAU_MEM_KB=393216 node /app/engines/Luraph-Deobfuscator/deob.js \
+      /tmp/luraph-smoke-input.lua -o /tmp/luraph-recovery-smoke.lua \
+      --timeout 90 --budget 30 --max-runs 4 --devirt-rounds 80 \
     && test -s /tmp/luraph-recovery-smoke.lua \
     && grep -Fq 'print("hello")' /tmp/luraph-recovery-smoke.lua \
     && /app/engines/Luraph-Deobfuscator/bin/luau-ast /tmp/luraph-recovery-smoke.lua > /dev/null
