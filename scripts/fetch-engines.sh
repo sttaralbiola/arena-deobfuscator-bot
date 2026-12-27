@@ -91,4 +91,90 @@ cp -a "$TEMP_DIR/Deobfuscators/Luast/deobfuscator/requirements.txt" "$DESTINATIO
 cp -a "$TEMP_DIR/Deobfuscators/Luast/deobfuscator/luastdeob" "$DESTINATION/Luast/deobfuscator/luastdeob"
 cp -a "$TEMP_DIR/Deobfuscators/Hercules" "$DESTINATION/Hercules"
 
-printf 'Installed five curated static engines at %s (commit %s).\n' "$DESTINATION" "$SOURCE_COMMIT"
+# Luraph v15/v15.2 source-recovery engine. Keep the engine core and the Linux
+# Luau runtime pinned independently: the newer core has v15.2 support, while
+# the companion repository supplies patched Linux binaries (not Windows .exe).
+LURAPH_SOURCE_REPO="https://github.com/caomod2077/Deobfuscator-Luraph-V15.git"
+LURAPH_SOURCE_COMMIT="$(printenv LURAPH_SOURCE_COMMIT || printf '%s' 'd941f25ccc8c6d0cd519aeaf00433dbba96c554b')"
+LURAPH_BIN_REPO="https://github.com/ServerDeadd/Luraph-v15.1-Deobfuscator.git"
+LURAPH_BIN_COMMIT="$(printenv LURAPH_BIN_COMMIT || printf '%s' '337d9563202559c092a7a9618c4ac284aceae385')"
+LURAPH_DESTINATION="$DESTINATION/Luraph-Deobfuscator"
+LURAPH_SOURCE_DIR="$(mktemp -d "$TEMP_DIR/luraph-source.XXXXXX")"
+LURAPH_BIN_DIR="$(mktemp -d "$TEMP_DIR/luraph-bin.XXXXXX")"
+
+git -C "$LURAPH_SOURCE_DIR" init -q
+git -C "$LURAPH_SOURCE_DIR" remote add origin "$LURAPH_SOURCE_REPO"
+git -C "$LURAPH_SOURCE_DIR" config core.sparseCheckout true
+cat > "$LURAPH_SOURCE_DIR/.git/info/sparse-checkout" <<'LURAPH_SOURCE_PATHS'
+/deob.js
+/src/**
+/core/**
+/runtime/**
+/LICENSE
+LURAPH_SOURCE_PATHS
+git -C "$LURAPH_SOURCE_DIR" fetch --depth 1 --filter=blob:none origin "$LURAPH_SOURCE_COMMIT"
+git -C "$LURAPH_SOURCE_DIR" checkout -q --detach FETCH_HEAD
+
+mkdir -p "$LURAPH_DESTINATION"
+cp -a "$LURAPH_SOURCE_DIR/deob.js" "$LURAPH_DESTINATION/deob.js"
+cp -a "$LURAPH_SOURCE_DIR/src" "$LURAPH_DESTINATION/src"
+cp -a "$LURAPH_SOURCE_DIR/core" "$LURAPH_DESTINATION/core"
+cp -a "$LURAPH_SOURCE_DIR/runtime" "$LURAPH_DESTINATION/runtime"
+cp -a "$LURAPH_SOURCE_DIR/LICENSE" "$LURAPH_DESTINATION/LICENSE"
+
+git -C "$LURAPH_BIN_DIR" init -q
+git -C "$LURAPH_BIN_DIR" remote add origin "$LURAPH_BIN_REPO"
+git -C "$LURAPH_BIN_DIR" config core.sparseCheckout true
+cat > "$LURAPH_BIN_DIR/.git/info/sparse-checkout" <<'LURAPH_BIN_PATHS'
+/bin/luau
+/bin/luau-ast
+LURAPH_BIN_PATHS
+git -C "$LURAPH_BIN_DIR" fetch --depth 1 --filter=blob:none origin "$LURAPH_BIN_COMMIT"
+git -C "$LURAPH_BIN_DIR" checkout -q --detach FETCH_HEAD
+
+mkdir -p "$LURAPH_DESTINATION/bin"
+cp -a "$LURAPH_BIN_DIR/bin/luau" "$LURAPH_DESTINATION/bin/luau"
+cp -a "$LURAPH_BIN_DIR/bin/luau-ast" "$LURAPH_DESTINATION/bin/luau-ast"
+chmod 0755 "$LURAPH_DESTINATION/bin/luau" "$LURAPH_DESTINATION/bin/luau-ast"
+
+# Bound the Luau child process address space so a malformed input cannot
+# exhaust the Render container. The limit is configurable at runtime.
+python3 - "$LURAPH_DESTINATION/src/harness.js" <<'PYTHON'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+anchor = "const BIN = path.join(HERE, '..', 'bin');"
+helper = """const BIN = path.join(HERE, '..', 'bin');
+
+// Cap each offline Luau worker's virtual address space. The bot process has
+// its own independent limit; set LURAPH_LUAU_MEM_KB=0 only on larger hosts.
+function spawnLuau(command, args, options = {}) {
+  if (process.platform === 'linux' && process.env.LURAPH_LUAU_MEM_KB !== '0') {
+    const raw = Number.parseInt(process.env.LURAPH_LUAU_MEM_KB || '393216', 10);
+    const memoryKb = Number.isInteger(raw) && raw >= 65536 ? raw : 393216;
+    return spawn('prlimit', [`--as=${memoryKb}`, '--', command, ...args], options);
+  }
+  return spawn(command, args, options);
+}"""
+if anchor not in source:
+    raise SystemExit("Luraph harness patch: BIN anchor missing")
+source = source.replace(anchor, helper, 1)
+source = source.replace(
+    "const proc = spawn(cmd[0], cmd.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });",
+    "const proc = spawnLuau(cmd[0], cmd.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });",
+    1,
+)
+source = source.replace(
+    "this.proc = spawn(luau, [], {",
+    "this.proc = spawnLuau(luau, [], {",
+    1,
+)
+if "const proc = spawn(cmd[0], cmd.slice(1)" in source or "this.proc = spawn(luau, [], {" in source:
+    raise SystemExit("Luraph harness patch: expected spawn site was not replaced")
+path.write_text(source)
+PYTHON
+
+printf 'Installed six curated engines at %s. Luraph source=%s, Linux runtime=%s.\n' \
+  "$DESTINATION" "$LURAPH_SOURCE_COMMIT" "$LURAPH_BIN_COMMIT"
