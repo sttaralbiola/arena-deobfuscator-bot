@@ -74,6 +74,8 @@ source = pipeline.read_text()
 source = source.replace("  require('./steps/06-proxy')," + chr(10), "")
 source = source.replace("const SETTLE = ['03-str', '06-proxy', '07-opt'];",
                         "const SETTLE = ['03-str', '07-opt'];")
+source = source.replace("const enabling = new Set(['03-str', '06-proxy']);",
+                        "const enabling = new Set(['03-str']);")
 if "require('./steps/06-proxy')" in source or "'06-proxy'" in source:
     raise SystemExit("WeAreDevs patch did not remove missing 06-proxy references")
 pipeline.write_text(source)
