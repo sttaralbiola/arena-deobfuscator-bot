@@ -71,7 +71,7 @@ import sys
 
 pipeline = Path(sys.argv[1])
 source = pipeline.read_text()
-source = source.replace("  require('./steps/06-proxy'),\\n", "")
+source = source.replace("  require('./steps/06-proxy')," + chr(10), "")
 source = source.replace("const SETTLE = ['03-str', '06-proxy', '07-opt'];",
                         "const SETTLE = ['03-str', '07-opt'];")
 if "require('./steps/06-proxy')" in source or "'06-proxy'" in source:
