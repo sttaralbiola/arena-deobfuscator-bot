@@ -57,6 +57,6 @@ test('MoonVeil and IronVeil signatures are recognized', () => {
 test('bannerless Lua uses conservative structural fallback engines', () => {
   assert.deepEqual(
     detectEngineCandidates(Buffer.from('local x = function() return 1 end'), 'plain.lua'),
-    ['wrd', 'luast'],
+    ['wrd', 'luast', 'luauvmp'],
   );
 });
