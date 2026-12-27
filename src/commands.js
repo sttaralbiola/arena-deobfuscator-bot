@@ -5,29 +5,32 @@ const { SlashCommandBuilder } = require('discord.js');
 const commands = [
   new SlashCommandBuilder()
     .setName('deobfuscate')
-    .setDescription('Analyze a Lua/Luau source file with a static engine.')
-    .addStringOption((option) => option
-      .setName('engine')
-      .setDescription('Select the matching protection family.')
-      .setRequired(true)
-      .addChoices(
-        { name: 'WeAreDevs / Prometheus', value: 'wrd' },
-        { name: 'IronVeil V1', value: 'ironveil' },
-        { name: 'LuauVMP / MoonVeil V1.4.5 (Experimental)', value: 'luauvmp' },
-      ))
+    .setDescription('Recover source from a supported Lua/Luau protection format.')
     .addAttachmentOption((option) => option
       .setName('file')
-      .setDescription('Upload a .lua, .luau, or .txt file (max 2 MB).')
-      .setRequired(true)),
+      .setDescription('Upload a .lua, .luau, .lus, or .txt file.')
+      .setRequired(true))
+    .addStringOption((option) => option
+      .setName('engine')
+      .setDescription('Optional engine override. Automatic detection is used by default.')
+      .setRequired(false)
+      .addChoices(
+        { name: 'Automatic detection', value: 'auto' },
+        { name: 'WeAreDevs / Prometheus', value: 'wrd' },
+        { name: 'IronVeil V1', value: 'ironveil' },
+        { name: 'MoonVeil V1.4.5', value: 'luauvmp' },
+        { name: 'Luast V1.0.x / V1.1.3 Level 1', value: 'luast' },
+        { name: 'Hercules', value: 'hercules' },
+      )),
   new SlashCommandBuilder()
     .setName('engines')
-    .setDescription('View supported static analysis engines.'),
+    .setDescription('List supported engines and their format coverage.'),
   new SlashCommandBuilder()
     .setName('help')
-    .setDescription('View commands, limits, and usage instructions.'),
+    .setDescription('View command usage and service limits.'),
   new SlashCommandBuilder()
     .setName('status')
-    .setDescription('View the bot status and runtime statistics.'),
+    .setDescription('View service health and runtime statistics.'),
 ].map((command) => command.toJSON());
 
 module.exports = { commands };
