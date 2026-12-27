@@ -93,8 +93,8 @@ function detectEngineCandidates(sample, filename = 'input.lua') {
     add('wrd');
   }
 
-  // These two engines have their own conservative structural checks and are
-  // also used as fallbacks when a wrapper has had its banner removed.
+  // These engines have conservative checks and act as fallbacks when a wrapper
+  // has had its banner removed.
   add('wrd');
   add('luast');
   add('luauvmp');
@@ -146,7 +146,7 @@ function runProcess(command, args, options = {}) {
     timer = setTimeout(() => {
       child.kill('SIGKILL');
       finish(new EngineError('TIMEOUT', options.engine));
-    }, options.timeoutMs || ENGINE_TIMEOUT_MS);
+    }, options.timeoutMs || 60_000);
     timer.unref?.();
 
     child.once('error', () => finish(new EngineError('ENGINE_START_FAILED', options.engine)));
