@@ -282,7 +282,14 @@ async function runEngine({ engine, inputPath, filename, workDir }) {
         '--timeout', '180', '--budget', '90', '--max-runs', '4', '--devirt-rounds', '80',
       ];
       await runProcess(process.execPath, engineArgs, {
-        ...common, cwd: root, timeoutMs: ENGINE_TIMEOUTS_MS.luraph,
+        ...common,
+        cwd: root,
+        timeoutMs: ENGINE_TIMEOUTS_MS.luraph,
+        env: {
+          ...process.env,
+          LURAPH_LUAU_MEM_KB: process.env.LURAPH_LUAU_MEM_KB || '393216',
+          LURAPH_PYTHON_MEM_KB: process.env.LURAPH_PYTHON_MEM_KB || '1048576',
+        },
       });
     }
 
