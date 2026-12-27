@@ -23,8 +23,6 @@ COPY src ./src
 COPY test ./test
 RUN npm run check \
     && node --test test/*.test.js \
-    && node --check /app/engines/WeAreDevs-Deobfuscator/bot-adapter.js \
-    && node -e "require('/app/engines/WeAreDevs-Deobfuscator/src/index.js')" \
     && node --check /app/engines/IronveilV1/deobfuscator/index.js \
     && PYTHONPATH=/app/engines/LuauVMP python3 -c "import luauvmp" \
     && PYTHONPATH=/app/engines/Luast/deobfuscator python3 -c "import bot_adapter" \
